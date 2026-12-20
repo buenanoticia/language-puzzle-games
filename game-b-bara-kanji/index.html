@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>バラ漢字 — 漢字分解＆合体パズル</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-badge">漢</span>
+          <div>
+            <h1>バラ漢字 <span class="title-en">BARA-KANJI</span></h1>
+            <p class="subtitle">漢字をわけて・くっつけて、世界を創ろう</p>
+          </div>
+        </div>
+        <div class="top-controls">
+          <label class="stage-select-wrap">
+            <span>第</span>
+            <select id="stage-select" aria-label="ステージ選択"></select>
+          </label>
+          <button id="btn-sound" class="pill-btn" title="効果音 ON/OFF">🔊 音 ON</button>
+          <button id="btn-dex" class="pill-btn" title="発見した漢字図鑑">📖 図鑑 (<span id="dex-count">0</span>)</button>
+        </div>
+      </header>
+
+      <main class="main-layout">
+        <section class="board-area">
+          <div class="stage-banner">
+            <div class="stage-meta">
+              <span id="stage-number" class="stage-num">第一問</span>
+              <h2 id="stage-title">夜明け</h2>
+              <span id="stage-tag" class="stage-tag">左右合体</span>
+            </div>
+            <div class="stats">
+              <span>手数: <strong id="move-count">0</strong></span>
+              <span>目標: <strong id="par-count">0</strong></span>
+            </div>
+          </div>
+
+          <div class="canvas-wrapper">
+            <canvas id="game-canvas" width="704" height="512"></canvas>
+
+            <!-- 分解選択モーダル -->
+            <div id="choice-overlay" class="overlay hidden" role="dialog" aria-label="分解する漢字を選択">
+              <div class="modal-card">
+                <h3>どの漢字を分解する？</h3>
+                <div id="choice-buttons" class="choice-list"></div>
+                <button id="choice-cancel" class="secondary-btn">キャンセル (Esc)</button>
+              </div>
+            </div>
+
+            <!-- 漢字図鑑モーダル -->
+            <div id="dex-overlay" class="overlay hidden" role="dialog" aria-label="漢字図鑑">
+              <div class="modal-card dex-card">
+                <h3>📖 発見した漢字図鑑</h3>
+                <div id="dex-list" class="dex-list"></div>
+                <button id="dex-close" class="primary-btn">閉じる</button>
+              </div>
+            </div>
+
+            <!-- クリアオーバーレイ -->
+            <div id="clear-overlay" class="overlay hidden" role="dialog" aria-label="ステージクリア">
+              <div class="modal-card clear-card">
+                <div class="hanko-stamp">見事</div>
+                <h3 id="clear-stage-name">第一問：夜明け</h3>
+                <p id="clear-stats" class="clear-stats"></p>
+                <div id="clear-kanji" class="clear-kanji"></div>
+                <div class="modal-actions">
+                  <button id="btn-replay" class="secondary-btn">もう一度</button>
+                  <button id="btn-next-stage" class="primary-btn">次の問題へ →</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="action-bar">
+            <button id="btn-split" class="primary-btn">✂ 分解する (Space)</button>
+            <button id="btn-undo" class="secondary-btn">↩ 1手戻す (Z)</button>
+            <button id="btn-reset" class="secondary-btn">↻ やり直す (R)</button>
+            <button id="btn-hint" class="hint-btn">💡 ヒント (H)</button>
+          </div>
+        </section>
+
+        <aside class="sidebar">
+          <div class="panel">
+            <h3>いま出来る分解</h3>
+            <div id="context-actions" class="context-actions">
+              <p class="panel-note">合成漢字の隣に立つと、2つのパーツに分解できます（割れる先に空きマスが必要です）。</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>世界のようす</h3>
+            <div id="world-status" class="world-status"></div>
+          </div>
+
+          <div class="panel">
+            <h3>ヒント</h3>
+            <div id="hint-box" class="hint-box">
+              <p class="panel-note">困ったら「💡 ヒント (H)」を押すと、段階的にヒントが開きます。</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>合体・分解ログ</h3>
+            <ul id="kanji-log" class="kanji-log">
+              <li class="log-empty">まだ漢字を変化させていません</li>
+            </ul>
+          </div>
+
+          <div class="panel keys-panel">
+            <h3>操作キー</h3>
+            <div class="keys-grid">
+              <span><kbd>↑↓←→</kbd> / <kbd>WASD</kbd></span><span>移動・押して合体</span>
+              <span><kbd>Space</kbd> / <kbd>Enter</kbd></span><span>隣接漢字を分解</span>
+              <span><kbd>Z</kbd></span><span>1手戻す（Undo）</span>
+              <span><kbd>R</kbd></span><span>やり直す（Reset）</span>
+              <span><kbd>H</kbd></span><span>ヒントを見る</span>
+            </div>
+          </div>
+        </aside>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
