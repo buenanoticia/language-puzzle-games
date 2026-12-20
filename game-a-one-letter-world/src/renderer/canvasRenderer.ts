@@ -3,10 +3,13 @@ import { getWordDef } from '../engine/words';
 
 export const TILE_SIZE = 64;
 
+const INK = '#222634';
+const PAPER_BG = '#fbf6ea';
+
 /**
- * Baba Is You 風の「3フレーム手描きワブル」用の決定論的ゆらぎオフセット
+ * 手描きノートの落書きが動くような「3フレームゆるいワブル」用オフセット
  */
-function wobble(seed: number, frame: number, amp = 1.4): number {
+function wobble(seed: number, frame: number, amp = 1.3): number {
   const s = Math.sin(seed * 12.9898 + frame * 78.233) * 43758.5453;
   return ((s - Math.floor(s)) * 2 - 1) * amp;
 }
@@ -29,9 +32,7 @@ export class CanvasRenderer {
     effects: VisualEffect[],
     nowMs: number
   ): void {
-    const ctx = this.ctx;
-    // 約210msごとに切り替わる3フレームのゆるい揺れアニメ
-    const frame = Math.floor(nowMs / 210) % 3;
+    const frame = Math.floor(nowMs / 220) % 3;
 
     const targetW = state.width * TILE_SIZE;
     const targetH = state.height * TILE_SIZE;
@@ -40,23 +41,22 @@ export class CanvasRenderer {
       this.canvas.height = targetH;
     }
 
-    // 背景
-    ctx.fillStyle = '#121521';
-    ctx.fillRect(0, 0, targetW, targetH);
+    // 1. 方眼ノートの紙面背景
+    this.drawNotebookPaper(targetW, targetH);
 
-    // 1. 床・地形タイル描画
+    // 2. 床・地形タイル描画
     for (let y = 0; y < state.height; y++) {
       for (let x = 0; x < state.width; x++) {
         this.drawTile(x, y, state.tiles[y][x], state, frame);
       }
     }
 
-    // 2. 床の文字タイル描画
+    // 3. 床の文字ふせんタイル描画
     for (const lt of state.letters) {
       this.drawLetterTile(lt.x, lt.y, lt.char, Boolean(lt.isInsert), frame);
     }
 
-    // アクティブな変身対象エンティティIDのマップ（強調表示用）
+    // アクティブな変身対象エンティティIDのマップ
     const actionMap = new Map<string, ActionOption[]>();
     for (const act of availableActions) {
       if (act.kind === 'SWAP') {
@@ -67,18 +67,61 @@ export class CanvasRenderer {
       }
     }
 
-    // 3. ワードオブジェクト描画
+    // 4. ワードオブジェクト描画
     for (const ent of state.entities) {
       this.drawWordEntity(ent, state, actionMap.get(ent.id) ?? [], frame);
     }
 
-    // 4. プレイヤー（ゆるい白い生き物）描画
+    // 5. 新主人公：ゆるい「えんぴつ君」描画
     this.drawPlayer(state, frame);
 
-    // 5. ポップアップエフェクト描画
+    // 6. ポップアップエフェクト描画
     for (const fx of effects) {
       this.drawEffect(fx, nowMs);
     }
+  }
+
+  private drawNotebookPaper(width: number, height: number): void {
+    const ctx = this.ctx;
+    ctx.fillStyle = PAPER_BG;
+    ctx.fillRect(0, 0, width, height);
+
+    // 細かい方眼線（16px間隔）
+    const subStep = TILE_SIZE / 4;
+    ctx.strokeStyle = 'rgba(120, 170, 215, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += subStep) {
+      ctx.moveTo(x + 0.5, 0);
+      ctx.lineTo(x + 0.5, height);
+    }
+    for (let y = 0; y <= height; y += subStep) {
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(width, y + 0.5);
+    }
+    ctx.stroke();
+
+    // タイル境界のやや濃い方眼線（64px間隔）
+    ctx.strokeStyle = 'rgba(100, 150, 200, 0.36)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += TILE_SIZE) {
+      ctx.moveTo(x + 0.5, 0);
+      ctx.lineTo(x + 0.5, height);
+    }
+    for (let y = 0; y <= height; y += TILE_SIZE) {
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(width, y + 0.5);
+    }
+    ctx.stroke();
+
+    // ノートの赤い縦マージン線（さりげないアクセント）
+    ctx.strokeStyle = 'rgba(239, 100, 100, 0.25)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(TILE_SIZE - 4, 0);
+    ctx.lineTo(TILE_SIZE - 4, height);
+    ctx.stroke();
   }
 
   private drawWobblyRect(
@@ -111,38 +154,38 @@ export class CanvasRenderer {
     const y = gy * TILE_SIZE;
     const seed = gx * 31 + gy * 17;
 
-    // ベース床（ほんのり市松模様）
-    ctx.fillStyle = (gx + gy) % 2 === 0 ? '#171b2a' : '#1a1f30';
-    ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
-
     switch (tile) {
       case 'SOLID_WALL': {
-        ctx.fillStyle = '#282f46';
-        this.drawWobblyRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6, seed, frame, 1.0);
+        // ノートに鉛筆で斜線塗りしたようなゆるい壁
+        ctx.fillStyle = '#dde3ec';
+        this.drawWobblyRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6, seed, frame, 0.9);
         ctx.fill();
-        ctx.strokeStyle = '#3b4463';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-        // ゆるいレンガ模様
+        ctx.save();
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.26)';
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.moveTo(x + 6, y + TILE_SIZE / 2 + wobble(seed, frame, 0.8));
-        ctx.lineTo(x + TILE_SIZE - 6, y + TILE_SIZE / 2 + wobble(seed + 2, frame, 0.8));
-        ctx.moveTo(x + TILE_SIZE / 2, y + 6);
-        ctx.lineTo(x + TILE_SIZE / 2, y + TILE_SIZE / 2);
-        ctx.strokeStyle = '#1f2538';
+        for (let d = -TILE_SIZE; d < TILE_SIZE * 2; d += 10) {
+          ctx.moveTo(x + d, y);
+          ctx.lineTo(x + d - 28, y + TILE_SIZE);
+        }
+        ctx.stroke();
+        ctx.restore();
+        this.drawWobblyRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6, seed, frame, 0.9);
+        ctx.strokeStyle = '#64748b';
         ctx.lineWidth = 2;
         ctx.stroke();
         break;
       }
 
       case 'CRACKED_WALL': {
-        ctx.fillStyle = '#47363b';
-        this.drawWobblyRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8, seed, frame, 1.3);
+        ctx.fillStyle = '#e7d5cc';
+        this.drawWobblyRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8, seed, frame, 1.2);
         ctx.fill();
-        ctx.strokeStyle = '#9f5f5f';
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#9a4e3d';
+        ctx.lineWidth = 2.4;
         ctx.stroke();
-        // ヒビ割れ線
+        // 濃いインクのヒビ割れ線
         ctx.beginPath();
         ctx.moveTo(x + 14, y + 10);
         ctx.lineTo(x + 32, y + 28);
@@ -150,20 +193,20 @@ export class CanvasRenderer {
         ctx.lineTo(x + 48, y + 54);
         ctx.moveTo(x + 32, y + 28);
         ctx.lineTo(x + 50, y + 16);
-        ctx.strokeStyle = '#1f1419';
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.8;
         ctx.stroke();
         break;
       }
 
       case 'WATER': {
-        ctx.fillStyle = '#154d78';
-        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
-        // ゆらゆら波線
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 2.4;
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+        // 水色サインペンの波線
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 2.3;
         for (let row = 0; row < 2; row++) {
-          const wy = y + 20 + row * 24;
+          const wy = y + 21 + row * 22;
           const shift = frame * 3;
           ctx.beginPath();
           ctx.moveTo(x + 8, wy);
@@ -175,15 +218,14 @@ export class CanvasRenderer {
       }
 
       case 'ICE_FLOOR': {
-        ctx.fillStyle = '#1e5b72';
-        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
-        ctx.fillStyle = 'rgba(165, 243, 252, 0.28)';
-        this.drawWobblyRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8, seed, frame, 0.8);
-        ctx.fill();
-        ctx.strokeStyle = '#a5f3fc';
-        ctx.lineWidth = 1.8;
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        this.drawWobblyRect(x + 5, y + 5, TILE_SIZE - 10, TILE_SIZE - 10, seed, frame, 0.7);
+        ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(x + 14, y + 22);
+        ctx.moveTo(x + 14, y + 24);
         ctx.lineTo(x + 28, y + 12);
         ctx.moveTo(x + 36, y + 50);
         ctx.lineTo(x + 52, y + 36);
@@ -192,13 +234,13 @@ export class CanvasRenderer {
       }
 
       case 'BLIZZARD': {
-        ctx.fillStyle = '#1d2d4a';
-        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
-        ctx.strokeStyle = '#93c5fd';
+        ctx.fillStyle = '#dbeafe';
+        ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+        ctx.strokeStyle = '#2563eb';
         ctx.lineWidth = 2;
         for (let i = 0; i < 4; i++) {
-          const sx = x + ((i * 17 + frame * 11) % 52) + 6;
-          const sy = y + ((i * 19 + frame * 7) % 50) + 7;
+          const sx = x + ((i * 17 + frame * 11) % 50) + 7;
+          const sy = y + ((i * 19 + frame * 7) % 48) + 8;
           ctx.beginPath();
           ctx.moveTo(sx - 4, sy);
           ctx.lineTo(sx + 4, sy);
@@ -210,14 +252,14 @@ export class CanvasRenderer {
       }
 
       case 'SWITCH': {
-        ctx.strokeStyle = '#f59e0b';
-        ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+        ctx.fillStyle = '#fef3c7';
+        ctx.strokeStyle = '#d97706';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 20 + wobble(seed, frame, 0.8), 0, Math.PI * 2);
+        ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 20 + wobble(seed, frame, 0.7), 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#fbbf24';
+        ctx.fillStyle = '#b45309';
         ctx.font = 'bold 12px monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -226,13 +268,13 @@ export class CanvasRenderer {
       }
 
       case 'HEAVY_SWITCH': {
-        ctx.strokeStyle = '#facc15';
-        ctx.fillStyle = 'rgba(250, 204, 21, 0.18)';
-        ctx.lineWidth = 3;
-        this.drawWobblyRect(x + 10, y + 10, TILE_SIZE - 20, TILE_SIZE - 20, seed, frame, 0.9);
+        ctx.fillStyle = '#fef08a';
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 2.8;
+        this.drawWobblyRect(x + 9, y + 9, TILE_SIZE - 18, TILE_SIZE - 18, seed, frame, 0.9);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#fef08a';
+        ctx.fillStyle = '#92400e';
         ctx.font = 'bold 11px monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -242,30 +284,31 @@ export class CanvasRenderer {
 
       case 'GATE': {
         if (state.gatesOpen) {
-          ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)';
+          ctx.fillStyle = 'rgba(134, 239, 172, 0.25)';
+          ctx.fillRect(x + 6, y + 6, TILE_SIZE - 12, TILE_SIZE - 12);
+          ctx.strokeStyle = '#16a34a';
           ctx.lineWidth = 2;
           ctx.setLineDash([5, 5]);
           ctx.strokeRect(x + 6, y + 6, TILE_SIZE - 12, TILE_SIZE - 12);
           ctx.setLineDash([]);
-          ctx.fillStyle = 'rgba(74, 222, 128, 0.7)';
+          ctx.fillStyle = '#15803d';
           ctx.font = 'bold 11px monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('OPEN', x + TILE_SIZE / 2, y + TILE_SIZE / 2);
         } else {
-          ctx.fillStyle = '#3f2e4f';
-          this.drawWobblyRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8, seed, frame, 1.1);
+          ctx.fillStyle = '#f3e8ff';
+          this.drawWobblyRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8, seed, frame, 1.0);
           ctx.fill();
-          ctx.strokeStyle = '#c084fc';
+          ctx.strokeStyle = '#7e22ce';
           ctx.lineWidth = 2.5;
           ctx.stroke();
-          // 格子
           for (let i = 1; i <= 3; i++) {
             const bx = x + (TILE_SIZE / 4) * i;
             ctx.beginPath();
             ctx.moveTo(bx, y + 8);
             ctx.lineTo(bx, y + TILE_SIZE - 8);
-            ctx.strokeStyle = '#a855f7';
+            ctx.strokeStyle = '#9333ea';
             ctx.lineWidth = 2.5;
             ctx.stroke();
           }
@@ -274,28 +317,37 @@ export class CanvasRenderer {
       }
 
       case 'POWER': {
-        ctx.fillStyle = '#422006';
-        this.drawWobblyRect(x + 8, y + 8, TILE_SIZE - 16, TILE_SIZE - 16, seed, frame, 1.0);
+        ctx.fillStyle = '#fef08a';
+        this.drawWobblyRect(x + 8, y + 8, TILE_SIZE - 16, TILE_SIZE - 16, seed, frame, 0.9);
         ctx.fill();
-        ctx.strokeStyle = '#facc15';
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.4;
         ctx.stroke();
-        ctx.fillStyle = '#fde047';
-        ctx.font = 'bold 22px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('⚡', x + TILE_SIZE / 2, y + TILE_SIZE / 2 + 1);
+        // くっきり手描き稲妻ポリゴン
+        ctx.fillStyle = '#ea580c';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(x + 35, y + 14);
+        ctx.lineTo(x + 21, y + 34);
+        ctx.lineTo(x + 31, y + 34);
+        ctx.lineTo(x + 27, y + 50);
+        ctx.lineTo(x + 43, y + 29);
+        ctx.lineTo(x + 33, y + 29);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
         break;
       }
 
       case 'POWER_TARGET': {
-        ctx.fillStyle = state.powerLit ? '#14532d' : '#1f2937';
-        this.drawWobblyRect(x + 8, y + 8, TILE_SIZE - 16, TILE_SIZE - 16, seed, frame, 1.0);
+        ctx.fillStyle = state.powerLit ? '#bbf7d0' : '#f1f5f9';
+        this.drawWobblyRect(x + 8, y + 8, TILE_SIZE - 16, TILE_SIZE - 16, seed, frame, 0.9);
         ctx.fill();
-        ctx.strokeStyle = state.powerLit ? '#4ade80' : '#64748b';
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = state.powerLit ? '#15803d' : '#64748b';
+        ctx.lineWidth = 2.4;
         ctx.stroke();
-        ctx.fillStyle = state.powerLit ? '#86efac' : '#94a3b8';
+        ctx.fillStyle = state.powerLit ? '#166534' : '#475569';
         ctx.font = 'bold 12px monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -304,57 +356,59 @@ export class CanvasRenderer {
       }
 
       case 'NARROW_HOLE': {
-        ctx.fillStyle = '#282f46';
+        ctx.fillStyle = '#dde3ec';
         this.drawWobblyRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6, seed, frame, 0.9);
         ctx.fill();
-        ctx.strokeStyle = '#475569';
+        ctx.strokeStyle = '#64748b';
         ctx.lineWidth = 2;
         ctx.stroke();
-        // 下に小さなネズミ穴のアーチ
-        ctx.fillStyle = '#090b12';
+        ctx.fillStyle = INK;
         ctx.beginPath();
         ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE - 14, 13, Math.PI, 0);
         ctx.lineTo(x + TILE_SIZE / 2 + 13, y + TILE_SIZE - 4);
         ctx.lineTo(x + TILE_SIZE / 2 - 13, y + TILE_SIZE - 4);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = '#f472b6';
-        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = '#db2777';
+        ctx.lineWidth = 2;
         ctx.stroke();
         break;
       }
 
       case 'SWAP_PAD': {
-        ctx.fillStyle = 'rgba(168, 85, 247, 0.22)';
-        this.drawWobblyRect(x + 6, y + 6, TILE_SIZE - 12, TILE_SIZE - 12, seed, frame, 1.1);
+        ctx.fillStyle = '#f3e8ff';
+        this.drawWobblyRect(x + 6, y + 6, TILE_SIZE - 12, TILE_SIZE - 12, seed, frame, 1.0);
         ctx.fill();
-        ctx.strokeStyle = '#c084fc';
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#9333ea';
+        ctx.lineWidth = 2.4;
         ctx.stroke();
-        ctx.fillStyle = '#e9d5ff';
-        ctx.font = 'bold 24px sans-serif';
+        ctx.fillStyle = '#6b21a8';
+        ctx.font = 'bold 21px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('⇄', x + TILE_SIZE / 2, y + TILE_SIZE / 2 - 2);
+        ctx.fillText('⇄', x + TILE_SIZE / 2, y + TILE_SIZE / 2 - 6);
         ctx.font = 'bold 9px monospace';
-        ctx.fillText('SWAP', x + TILE_SIZE / 2, y + TILE_SIZE - 11);
+        ctx.fillText('SWAP', x + TILE_SIZE / 2, y + TILE_SIZE - 15);
         break;
       }
 
       case 'CUT_PAD': {
-        ctx.fillStyle = 'rgba(244, 63, 94, 0.22)';
-        this.drawWobblyRect(x + 6, y + 6, TILE_SIZE - 12, TILE_SIZE - 12, seed, frame, 1.1);
-        ctx.fill();
-        ctx.strokeStyle = '#fb7185';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-        ctx.fillStyle = '#fecdd3';
-        ctx.font = 'bold 22px sans-serif';
+        // ノートの「キリトリ線（赤点線）」＋ハサミ！
+        ctx.fillStyle = '#ffe4e6';
+        ctx.fillRect(x + 6, y + 6, TILE_SIZE - 12, TILE_SIZE - 12);
+        ctx.save();
+        ctx.strokeStyle = '#e11d48';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([5, 3]);
+        ctx.strokeRect(x + 6, y + 6, TILE_SIZE - 12, TILE_SIZE - 12);
+        ctx.restore();
+        ctx.fillStyle = '#be123c';
+        ctx.font = 'bold 20px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('✂', x + TILE_SIZE / 2, y + TILE_SIZE / 2 - 3);
+        ctx.fillText('✂', x + TILE_SIZE / 2, y + TILE_SIZE / 2 - 6);
         ctx.font = 'bold 9px monospace';
-        ctx.fillText('CUT', x + TILE_SIZE / 2, y + TILE_SIZE - 11);
+        ctx.fillText('CUT', x + TILE_SIZE / 2, y + TILE_SIZE - 15);
         break;
       }
 
@@ -372,21 +426,30 @@ export class CanvasRenderer {
   ): void {
     const ctx = this.ctx;
     const cx = gx * TILE_SIZE + TILE_SIZE / 2;
-    const cy = gy * TILE_SIZE + TILE_SIZE / 2 + Math.sin(frame * 2.1) * 2;
+    const cy = gy * TILE_SIZE + TILE_SIZE / 2 + Math.sin(frame * 2.1) * 1.8;
     const size = 38;
 
-    ctx.fillStyle = isInsert ? '#db2777' : '#d97706';
-    this.drawWobblyRect(cx - size / 2, cy - size / 2, size, size, gx * 13 + gy * 7, frame, 1.2);
+    // ふせんの影
+    ctx.fillStyle = 'rgba(34, 38, 52, 0.16)';
+    ctx.fillRect(cx - size / 2 + 3, cy - size / 2 + 4, size, size);
+
+    // 黄色 or ピンクのふせん本体
+    ctx.fillStyle = isInsert ? '#fbcfe8' : '#fef08a';
+    this.drawWobblyRect(cx - size / 2, cy - size / 2, size, size, gx * 13 + gy * 7, frame, 1.1);
     ctx.fill();
-    ctx.strokeStyle = isInsert ? '#fbcfe8' : '#fef08a';
-    ctx.lineWidth = 2.8;
+    ctx.strokeStyle = isInsert ? '#be185d' : INK;
+    ctx.lineWidth = 2.3;
     ctx.stroke();
 
-    ctx.fillStyle = '#ffffff';
-    ctx.font = isInsert ? 'bold 19px monospace' : 'bold 23px monospace';
+    // 上部のテープ風ライン
+    ctx.fillStyle = isInsert ? 'rgba(219, 39, 119, 0.25)' : 'rgba(217, 119, 6, 0.24)';
+    ctx.fillRect(cx - size / 2 + 2, cy - size / 2 + 2, size - 4, 6);
+
+    ctx.fillStyle = isInsert ? '#9d174d' : INK;
+    ctx.font = isInsert ? 'bold 18px monospace' : 'bold 22px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(isInsert ? `+${char}` : char, cx, cy + 1);
+    ctx.fillText(isInsert ? `+${char}` : char, cx, cy + 3);
   }
 
   private drawWordEntity(
@@ -399,39 +462,49 @@ export class CanvasRenderer {
     const x = ent.x * TILE_SIZE;
     const y = ent.y * TILE_SIZE;
     const cx = x + TILE_SIZE / 2;
-    const cy = y + TILE_SIZE / 2 - 6;
+    const cy = y + TILE_SIZE / 2 - 7;
     const def = getWordDef(ent.word);
     const seed = ent.x * 19 + ent.y * 23 + ent.word.charCodeAt(0);
     const isActionable = actions.length > 0;
 
-    // 変身可能なとき、点滅ハイライト枠を表示！
+    // 変身可能なとき：蛍光ペンハイライト＋赤ペン点線枠！
     if (isActionable) {
       ctx.save();
-      ctx.strokeStyle = frame % 2 === 0 ? '#fde047' : '#fb7185';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([6, 4]);
-      ctx.strokeRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.55)';
+      ctx.beginPath();
+      ctx.roundRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6, 8);
+      ctx.fill();
+      ctx.strokeStyle = frame % 2 === 0 ? '#e11d48' : '#ea580c';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6);
       ctx.restore();
     }
 
-    // ゆるい手描き風スプライト描画
+    // サインペン＆色鉛筆風のゆるいスプライト描画
     ctx.save();
     this.drawCuteSprite(ent, cx, cy, def.color, def.accent, state.powerLit, seed, frame);
     ctx.restore();
 
-    // 下部の英単語ラベル（変身スロットを黄色く強調！）
+    // 下部の英単語ラベル（白い単語シール＋インク枠）
     const labelY = y + TILE_SIZE - 13;
     const word = ent.word;
     const labelW = Math.max(46, word.length * 10 + 12);
-    ctx.fillStyle = 'rgba(10, 12, 20, 0.88)';
+
+    ctx.fillStyle = 'rgba(34, 38, 52, 0.14)';
+    ctx.beginPath();
+    ctx.roundRect(cx - labelW / 2 + 1.5, labelY - 7.5, labelW, 18, 5);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.roundRect(cx - labelW / 2, labelY - 9, labelW, 18, 5);
     ctx.fill();
-    ctx.strokeStyle = isActionable ? '#fde047' : def.accent;
-    ctx.lineWidth = isActionable ? 1.8 : 1.2;
+    ctx.strokeStyle = isActionable ? '#e11d48' : INK;
+    ctx.lineWidth = isActionable ? 2 : 1.5;
     ctx.stroke();
 
-    // 変身対象スロットのインデックスを集める
+    // 変身対象スロットを蛍光黄マーカー＋赤ペン文字で強調！
     const highlightSlots = new Set<number>();
     for (const act of actions) {
       if (act.kind === 'REPLACE' || act.kind === 'SWAP') {
@@ -448,19 +521,29 @@ export class CanvasRenderer {
     const startX = cx - ((word.length - 1) * charStep) / 2;
 
     for (let i = 0; i < word.length; i++) {
-      ctx.fillStyle = highlightSlots.has(i) ? '#fde047' : '#ffffff';
-      ctx.fillText(word[i], startX + i * charStep, labelY + 0.5);
+      const chX = startX + i * charStep;
+      if (highlightSlots.has(i)) {
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(chX - 4.8, labelY - 7, 9.6, 14);
+        ctx.fillStyle = '#dc2626';
+      } else {
+        ctx.fillStyle = INK;
+      }
+      ctx.fillText(word[i], chX, labelY + 0.5);
     }
 
-    // 日本語ミニ訳（設定ON時、上部に小さく表示）
+    // 日本語ミニ訳（設定ON時、変身対象の上部にふせん表示）
     if (this.showJapanese && isActionable) {
-      ctx.fillStyle = 'rgba(15, 18, 30, 0.88)';
+      ctx.fillStyle = '#fffbeb';
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.roundRect(cx - 28, y - 4, 56, 14, 4);
+      ctx.roundRect(cx - 28, y - 5, 56, 14, 4);
       ctx.fill();
-      ctx.fillStyle = '#fde68a';
+      ctx.stroke();
+      ctx.fillStyle = '#92400e';
       ctx.font = 'bold 9px sans-serif';
-      ctx.fillText(def.ja.split('（')[0], cx, y + 3);
+      ctx.fillText(def.ja.split('（')[0], cx, y + 2);
     }
   }
 
@@ -475,130 +558,157 @@ export class CanvasRenderer {
     frame: number
   ): void {
     const ctx = this.ctx;
-    const wx = wobble(seed, frame, 1.3);
-    const wy = wobble(seed + 5, frame, 1.3);
+    const wx = wobble(seed, frame, 1.1);
+    const wy = wobble(seed + 5, frame, 1.1);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
 
     switch (ent.word) {
       case 'WALL': {
-        ctx.fillStyle = color;
-        this.drawWobblyRect(cx - 20, cy - 16, 40, 32, seed, frame, 1.2);
+        ctx.fillStyle = '#cbd5e1';
+        this.drawWobblyRect(cx - 20, cy - 15, 40, 30, seed, frame, 1.1);
         ctx.fill();
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.4;
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(cx - 18, cy);
-        ctx.lineTo(cx + 18, cy);
+        ctx.moveTo(cx - 19, cy);
+        ctx.lineTo(cx + 19, cy);
+        ctx.moveTo(cx, cy - 14);
+        ctx.lineTo(cx, cy);
         ctx.stroke();
         break;
       }
 
       case 'BALL': {
-        ctx.fillStyle = color;
+        ctx.fillStyle = '#fb923c';
         ctx.beginPath();
-        ctx.arc(cx + wx, cy + wy, 17, 0, Math.PI * 2);
+        ctx.arc(cx + wx, cy + wy, 16, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.4;
         ctx.stroke();
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#fff7ed';
         ctx.beginPath();
-        ctx.arc(cx - 6 + wx, cy - 6 + wy, 4, 0, Math.PI * 2);
+        ctx.arc(cx - 5 + wx, cy - 5 + wy, 4, 0, Math.PI * 2);
         ctx.fill();
         break;
       }
 
       case 'FIRE': {
-        // 魔法の炎（fireproof）は青い炎で差別化！
-        const outer = ent.fireproof ? '#8b5cf6' : '#ef4444';
-        const inner = ent.fireproof ? '#67e8f9' : '#fde047';
+        const outer = ent.fireproof ? '#a855f7' : '#f97316';
+        const inner = ent.fireproof ? '#a5f3fc' : '#fef08a';
         ctx.fillStyle = outer;
         ctx.beginPath();
-        ctx.moveTo(cx + wx, cy - 20 + wy);
-        ctx.quadraticCurveTo(cx + 20, cy - 2, cx + 14, cy + 14);
-        ctx.quadraticCurveTo(cx, cy + 19, cx - 14, cy + 14);
-        ctx.quadraticCurveTo(cx - 20, cy - 2, cx + wx, cy - 20 + wy);
+        ctx.moveTo(cx + wx, cy - 19 + wy);
+        ctx.quadraticCurveTo(cx + 19, cy - 2, cx + 13, cy + 13);
+        ctx.quadraticCurveTo(cx, cy + 18, cx - 13, cy + 13);
+        ctx.quadraticCurveTo(cx - 19, cy - 2, cx + wx, cy - 19 + wy);
         ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
         ctx.fillStyle = inner;
         ctx.beginPath();
-        ctx.moveTo(cx, cy - 8 + wy);
-        ctx.quadraticCurveTo(cx + 9, cy + 4, cx, cy + 12);
-        ctx.quadraticCurveTo(cx - 9, cy + 4, cx, cy - 8 + wy);
+        ctx.moveTo(cx, cy - 7 + wy);
+        ctx.quadraticCurveTo(cx + 8, cy + 4, cx, cy + 11);
+        ctx.quadraticCurveTo(cx - 8, cy + 4, cx, cy - 7 + wy);
         ctx.fill();
         break;
       }
 
       case 'WIRE': {
-        ctx.strokeStyle = powerLit ? '#fde047' : '#ca8a04';
-        ctx.lineWidth = 5;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 7;
         ctx.beginPath();
-        ctx.moveTo(cx - 24, cy + wy);
-        ctx.lineTo(cx - 8, cy - 6 + wy);
-        ctx.lineTo(cx + 8, cy + 6 + wy);
-        ctx.lineTo(cx + 24, cy + wy);
+        ctx.moveTo(cx - 22, cy + wy);
+        ctx.lineTo(cx - 7, cy - 6 + wy);
+        ctx.lineTo(cx + 7, cy + 6 + wy);
+        ctx.lineTo(cx + 22, cy + wy);
+        ctx.stroke();
+        ctx.strokeStyle = powerLit ? '#fde047' : '#fbbf24';
+        ctx.lineWidth = 3.5;
         ctx.stroke();
         if (powerLit) {
-          ctx.fillStyle = '#fef08a';
+          ctx.fillStyle = '#fde047';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.arc(cx, cy, 6 + (frame % 2) * 2, 0, Math.PI * 2);
+          ctx.arc(cx, cy, 5 + (frame % 2) * 2, 0, Math.PI * 2);
           ctx.fill();
+          ctx.stroke();
         }
         break;
       }
 
       case 'WOOD': {
-        ctx.fillStyle = color;
-        this.drawWobblyRect(cx - 20, cy - 13, 40, 26, seed, frame, 1.3);
+        ctx.fillStyle = '#d97706';
+        this.drawWobblyRect(cx - 19, cy - 12, 38, 24, seed, frame, 1.1);
         ctx.fill();
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.3;
         ctx.stroke();
+        ctx.fillStyle = '#fed7aa';
         ctx.beginPath();
-        ctx.arc(cx - 10, cy, 6, 0, Math.PI * 2);
+        ctx.arc(cx - 9, cy, 6, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
         break;
       }
 
       case 'FOOD': {
-        // 美味しそうなプレート＆湯気
-        ctx.fillStyle = '#fed7aa';
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.ellipse(cx, cy + 8, 20, 9, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy + 8, 19, 8, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#ea580c';
+        ctx.stroke();
+        ctx.fillStyle = '#fb923c';
         ctx.beginPath();
-        ctx.arc(cx, cy + 1, 12, Math.PI, 0);
+        ctx.arc(cx, cy + 2, 11, Math.PI, 0);
+        ctx.closePath();
         ctx.fill();
+        ctx.stroke();
         // 湯気
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = '#94a3b8';
         ctx.lineWidth = 2;
         for (let i = -1; i <= 1; i++) {
           ctx.beginPath();
           ctx.moveTo(cx + i * 7, cy - 9);
-          ctx.quadraticCurveTo(cx + i * 7 + (frame - 1) * 3, cy - 15, cx + i * 7, cy - 20);
+          ctx.quadraticCurveTo(cx + i * 7 + (frame - 1) * 3, cy - 14, cx + i * 7, cy - 19);
           ctx.stroke();
         }
         break;
       }
 
       case 'WOLF': {
-        ctx.fillStyle = ent.satisfied ? '#86efac' : color;
+        ctx.fillStyle = ent.satisfied ? '#86efac' : '#cbd5e1';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        // 耳
         ctx.beginPath();
-        ctx.arc(cx + wx, cy + 2 + wy, 15, 0, Math.PI * 2);
+        ctx.moveTo(cx - 12, cy - 5);
+        ctx.lineTo(cx - 15, cy - 19);
+        ctx.lineTo(cx - 3, cy - 11);
+        ctx.closePath();
         ctx.fill();
-        // とがった耳
+        ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(cx - 13, cy - 6);
-        ctx.lineTo(cx - 16, cy - 20);
-        ctx.lineTo(cx - 4, cy - 12);
-        ctx.moveTo(cx + 13, cy - 6);
-        ctx.lineTo(cx + 16, cy - 20);
-        ctx.lineTo(cx + 4, cy - 12);
+        ctx.moveTo(cx + 12, cy - 5);
+        ctx.lineTo(cx + 15, cy - 19);
+        ctx.lineTo(cx + 3, cy - 11);
+        ctx.closePath();
         ctx.fill();
-        // 目
-        ctx.fillStyle = '#0f172a';
+        ctx.stroke();
+        // 顔
+        ctx.beginPath();
+        ctx.arc(cx + wx, cy + 2 + wy, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = INK;
         if (ent.satisfied) {
-          ctx.font = 'bold 12px sans-serif';
+          ctx.font = 'bold 11px sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText('^ ^', cx, cy + 2);
         } else {
@@ -611,75 +721,74 @@ export class CanvasRenderer {
       }
 
       case 'COAT': {
-        ctx.fillStyle = color;
+        ctx.fillStyle = '#f9a8d4';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.3;
         ctx.beginPath();
-        ctx.moveTo(cx - 8, cy - 16);
-        ctx.lineTo(cx + 8, cy - 16);
-        ctx.lineTo(cx + 20, cy + 10);
-        ctx.lineTo(cx + 11, cy + 14);
+        ctx.moveTo(cx - 8, cy - 15);
+        ctx.lineTo(cx + 8, cy - 15);
+        ctx.lineTo(cx + 19, cy + 9);
+        ctx.lineTo(cx + 11, cy + 13);
         ctx.lineTo(cx + 9, cy + 2);
-        ctx.lineTo(cx + 12, cy + 16);
-        ctx.lineTo(cx - 12, cy + 16);
+        ctx.lineTo(cx + 12, cy + 15);
+        ctx.lineTo(cx - 12, cy + 15);
         ctx.lineTo(cx - 9, cy + 2);
-        ctx.lineTo(cx - 11, cy + 14);
-        ctx.lineTo(cx - 20, cy + 10);
+        ctx.lineTo(cx - 11, cy + 13);
+        ctx.lineTo(cx - 19, cy + 9);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 2;
         ctx.stroke();
         break;
       }
 
       case 'BOAT': {
-        ctx.fillStyle = color;
+        ctx.fillStyle = '#38bdf8';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.3;
         ctx.beginPath();
-        ctx.moveTo(cx - 22, cy - 2 + wy);
-        ctx.lineTo(cx + 22, cy - 2 + wy);
-        ctx.lineTo(cx + 14, cy + 14 + wy);
-        ctx.lineTo(cx - 14, cy + 14 + wy);
+        ctx.moveTo(cx - 21, cy - 2 + wy);
+        ctx.lineTo(cx + 21, cy - 2 + wy);
+        ctx.lineTo(cx + 13, cy + 13 + wy);
+        ctx.lineTo(cx - 13, cy + 13 + wy);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 2.4;
         ctx.stroke();
-        // 帆
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.moveTo(cx, cy - 19 + wy);
-        ctx.lineTo(cx + 13, cy - 5 + wy);
-        ctx.lineTo(cx, cy - 5 + wy);
+        ctx.moveTo(cx, cy - 18 + wy);
+        ctx.lineTo(cx + 13, cy - 4 + wy);
+        ctx.lineTo(cx, cy - 4 + wy);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
         break;
       }
 
       case 'HOLD': {
-        ctx.fillStyle = color;
-        this.drawWobblyRect(cx - 18, cy - 15, 36, 30, seed, frame, 0.8);
+        ctx.fillStyle = '#94a3b8';
+        this.drawWobblyRect(cx - 17, cy - 14, 34, 28, seed, frame, 0.8);
         ctx.fill();
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.5;
         ctx.stroke();
-        // ×印の固定ボルト
         ctx.beginPath();
-        ctx.moveTo(cx - 12, cy - 9);
-        ctx.lineTo(cx + 12, cy + 9);
-        ctx.moveTo(cx + 12, cy - 9);
-        ctx.lineTo(cx - 12, cy + 9);
+        ctx.moveTo(cx - 11, cy - 8);
+        ctx.lineTo(cx + 11, cy + 8);
+        ctx.moveTo(cx + 11, cy - 8);
+        ctx.lineTo(cx - 11, cy + 8);
         ctx.stroke();
         break;
       }
 
       case 'COLD': {
-        ctx.fillStyle = color;
-        this.drawWobblyRect(cx - 17, cy - 15, 34, 30, seed, frame, 1.2);
+        ctx.fillStyle = '#67e8f9';
+        this.drawWobblyRect(cx - 16, cy - 14, 32, 28, seed, frame, 1.1);
         ctx.fill();
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.3;
         ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 20px sans-serif';
+        ctx.fillStyle = '#0e7490';
+        ctx.font = 'bold 19px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('❄', cx, cy + 1);
@@ -687,231 +796,255 @@ export class CanvasRenderer {
       }
 
       case 'GOLD': {
-        ctx.fillStyle = color;
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.moveTo(cx - 14, cy - 12 + wy);
-        ctx.lineTo(cx + 14, cy - 12 + wy);
-        ctx.lineTo(cx + 21, cy + 12 + wy);
-        ctx.lineTo(cx - 21, cy + 12 + wy);
+        ctx.moveTo(cx - 13, cy - 11 + wy);
+        ctx.lineTo(cx + 13, cy - 11 + wy);
+        ctx.lineTo(cx + 20, cy + 11 + wy);
+        ctx.lineTo(cx - 20, cy + 11 + wy);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 2.6;
         ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 14px sans-serif';
+        ctx.fillStyle = '#b45309';
+        ctx.font = 'bold 13px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('✦', cx + 10, cy - 8);
+        ctx.fillText('✦', cx + 12, cy - 10);
         break;
       }
 
       case 'BAR': {
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 4;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3.5;
         for (let i = -1; i <= 1; i++) {
           ctx.beginPath();
-          ctx.moveTo(cx + i * 11, cy - 16);
-          ctx.lineTo(cx + i * 11, cy + 14);
+          ctx.moveTo(cx + i * 11, cy - 15);
+          ctx.lineTo(cx + i * 11, cy + 13);
           ctx.stroke();
         }
         ctx.beginPath();
-        ctx.moveTo(cx - 18, cy - 8);
-        ctx.lineTo(cx + 18, cy - 8);
-        ctx.moveTo(cx - 18, cy + 6);
-        ctx.lineTo(cx + 18, cy + 6);
+        ctx.moveTo(cx - 17, cy - 7);
+        ctx.lineTo(cx + 17, cy - 7);
+        ctx.moveTo(cx - 17, cy + 5);
+        ctx.lineTo(cx + 17, cy + 5);
         ctx.stroke();
         break;
       }
 
       case 'CAR': {
-        ctx.fillStyle = color;
+        ctx.fillStyle = '#f87171';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.roundRect(cx - 21, cy - 4 + wy, 42, 16, 5);
+        ctx.roundRect(cx - 20, cy - 4 + wy, 40, 15, 5);
         ctx.fill();
+        ctx.stroke();
         ctx.beginPath();
-        ctx.roundRect(cx - 12, cy - 15 + wy, 24, 13, 5);
+        ctx.roundRect(cx - 11, cy - 14 + wy, 22, 12, 4);
         ctx.fill();
-        ctx.fillStyle = '#bae6fd';
-        ctx.fillRect(cx - 8, cy - 12 + wy, 16, 7);
-        ctx.fillStyle = '#0f172a';
+        ctx.stroke();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(cx - 7, cy - 11 + wy, 14, 6);
+        ctx.fillStyle = INK;
         ctx.beginPath();
-        ctx.arc(cx - 11, cy + 13 + wy, 5, 0, Math.PI * 2);
-        ctx.arc(cx + 11, cy + 13 + wy, 5, 0, Math.PI * 2);
+        ctx.arc(cx - 11, cy + 12 + wy, 4.5, 0, Math.PI * 2);
+        ctx.arc(cx + 11, cy + 12 + wy, 4.5, 0, Math.PI * 2);
         ctx.fill();
         break;
       }
 
       case 'CAT': {
-        ctx.fillStyle = color;
+        ctx.fillStyle = '#fdba74';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.ellipse(cx, cy + 4 + wy, 17, 12, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy + 4 + wy, 16, 11, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(cx - 12, cy - 3);
-        ctx.lineTo(cx - 14, cy - 15);
-        ctx.lineTo(cx - 4, cy - 7);
-        ctx.moveTo(cx + 2, cy - 3);
-        ctx.lineTo(cx + 4, cy - 15);
-        ctx.lineTo(cx - 4, cy - 7);
+        ctx.moveTo(cx - 11, cy - 3);
+        ctx.lineTo(cx - 13, cy - 14);
+        ctx.lineTo(cx - 4, cy - 6);
+        ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#ffffff';
+        ctx.stroke();
+        ctx.fillStyle = '#64748b';
         ctx.font = 'bold 10px monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(frame === 0 ? 'z' : frame === 1 ? 'zz' : 'Zzz', cx + 12, cy - 11);
+        ctx.fillText(frame === 0 ? 'z' : frame === 1 ? 'zz' : 'Zzz', cx + 12, cy - 10);
         break;
       }
 
       case 'LOCK': {
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 4;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.arc(cx, cy - 8, 9, Math.PI, 0);
+        ctx.arc(cx, cy - 7, 8, Math.PI, 0);
         ctx.stroke();
-        ctx.fillStyle = color;
-        this.drawWobblyRect(cx - 15, cy - 6, 30, 22, seed, frame, 0.9);
+        ctx.fillStyle = '#facc15';
+        this.drawWobblyRect(cx - 14, cy - 5, 28, 20, seed, frame, 0.9);
         ctx.fill();
-        ctx.fillStyle = '#111827';
+        ctx.lineWidth = 2.3;
+        ctx.stroke();
+        ctx.fillStyle = INK;
         ctx.beginPath();
-        ctx.arc(cx, cy + 4, 3.5, 0, Math.PI * 2);
+        ctx.arc(cx, cy + 5, 3, 0, Math.PI * 2);
         ctx.fill();
         break;
       }
 
       case 'ROCK': {
-        ctx.fillStyle = color;
+        ctx.fillStyle = '#a8a29e';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.moveTo(cx - 18, cy + 12);
-        ctx.lineTo(cx - 14, cy - 10);
-        ctx.lineTo(cx + 2, cy - 16);
-        ctx.lineTo(cx + 18, cy - 6);
-        ctx.lineTo(cx + 16, cy + 13);
+        ctx.moveTo(cx - 17, cy + 11);
+        ctx.lineTo(cx - 13, cy - 9);
+        ctx.lineTo(cx + 2, cy - 15);
+        ctx.lineTo(cx + 17, cy - 5);
+        ctx.lineTo(cx + 15, cy + 12);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 2.4;
         ctx.stroke();
         break;
       }
 
       case 'ROSE': {
-        ctx.strokeStyle = '#22c55e';
+        ctx.strokeStyle = '#15803d';
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.moveTo(cx, cy + 14);
-        ctx.lineTo(cx, cy - 4);
-        ctx.moveTo(cx, cy + 6);
-        ctx.lineTo(cx - 10, cy + 1);
+        ctx.moveTo(cx, cy + 13);
+        ctx.lineTo(cx, cy - 3);
+        ctx.moveTo(cx, cy + 5);
+        ctx.lineTo(cx - 9, cy);
         ctx.moveTo(cx, cy + 2);
-        ctx.lineTo(cx + 10, cy - 3);
+        ctx.lineTo(cx + 9, cy - 3);
         ctx.stroke();
-        ctx.fillStyle = color;
+        ctx.fillStyle = '#fb7185';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.arc(cx + wx, cy - 8 + wy, 10, 0, Math.PI * 2);
+        ctx.arc(cx + wx, cy - 8 + wy, 9.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 2;
         ctx.stroke();
         break;
       }
 
       case 'TRAIN': {
-        ctx.fillStyle = color;
-        ctx.fillRect(cx - 22, cy - 8 + wy, 44, 20);
-        ctx.fillStyle = accent;
-        ctx.fillRect(cx - 16, cy - 17 + wy, 14, 10);
-        ctx.fillStyle = '#0f172a';
+        ctx.fillStyle = '#60a5fa';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        ctx.fillRect(cx - 20, cy - 7 + wy, 40, 18);
+        ctx.strokeRect(cx - 20, cy - 7 + wy, 40, 18);
+        ctx.fillStyle = '#93c5fd';
+        ctx.fillRect(cx - 15, cy - 16 + wy, 13, 9);
+        ctx.strokeRect(cx - 15, cy - 16 + wy, 13, 9);
+        ctx.fillStyle = INK;
         ctx.beginPath();
-        ctx.arc(cx - 12, cy + 13 + wy, 4.5, 0, Math.PI * 2);
-        ctx.arc(cx + 12, cy + 13 + wy, 4.5, 0, Math.PI * 2);
+        ctx.arc(cx - 11, cy + 12 + wy, 4.2, 0, Math.PI * 2);
+        ctx.arc(cx + 11, cy + 12 + wy, 4.2, 0, Math.PI * 2);
         ctx.fill();
         break;
       }
 
       case 'RAIN': {
-        ctx.fillStyle = '#93c5fd';
+        ctx.fillStyle = '#bae6fd';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(cx - 8, cy - 6, 9, 0, Math.PI * 2);
-        ctx.arc(cx + 2, cy - 10, 11, 0, Math.PI * 2);
-        ctx.arc(cx + 12, cy - 6, 8, 0, Math.PI * 2);
+        ctx.arc(cx - 8, cy - 6, 8, 0, Math.PI * 2);
+        ctx.arc(cx + 2, cy - 9, 10, 0, Math.PI * 2);
+        ctx.arc(cx + 11, cy - 6, 7.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 2.4;
         for (let i = -1; i <= 1; i++) {
           ctx.beginPath();
-          ctx.moveTo(cx + i * 9, cy + 4);
-          ctx.lineTo(cx + i * 9 - 2, cy + 13 + (frame % 2) * 2);
+          ctx.moveTo(cx + i * 8, cy + 4);
+          ctx.lineTo(cx + i * 8 - 2, cy + 12 + (frame % 2) * 2);
           ctx.stroke();
         }
         break;
       }
 
       case 'STAIR': {
-        ctx.fillStyle = color;
+        ctx.fillStyle = '#d6d3d1';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(cx - 18, cy + 14);
-        ctx.lineTo(cx - 18, cy + 4);
+        ctx.moveTo(cx - 17, cy + 13);
+        ctx.lineTo(cx - 17, cy + 4);
         ctx.lineTo(cx - 6, cy + 4);
         ctx.lineTo(cx - 6, cy - 5);
         ctx.lineTo(cx + 6, cy - 5);
-        ctx.lineTo(cx + 6, cy - 14);
-        ctx.lineTo(cx + 18, cy - 14);
-        ctx.lineTo(cx + 18, cy + 14);
+        ctx.lineTo(cx + 6, cy - 13);
+        ctx.lineTo(cx + 17, cy - 13);
+        ctx.lineTo(cx + 17, cy + 13);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 2;
         ctx.stroke();
         break;
       }
 
       case 'ICE': {
-        ctx.fillStyle = color;
-        this.drawWobblyRect(cx - 16, cy - 14, 32, 28, seed, frame, 1.1);
+        ctx.fillStyle = '#a5f3fc';
+        this.drawWobblyRect(cx - 15, cy - 13, 30, 26, seed, frame, 1.0);
         ctx.fill();
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = '#0891b2';
         ctx.lineWidth = 2.2;
         ctx.stroke();
         break;
       }
 
       case 'MICE': {
-        ctx.fillStyle = color;
+        ctx.fillStyle = '#fbcfe8';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.ellipse(cx + wx, cy + 3 + wy, 13, 9, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + wx, cy + 3 + wy, 12, 8.5, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
         ctx.beginPath();
-        ctx.arc(cx - 8, cy - 6, 6, 0, Math.PI * 2);
-        ctx.arc(cx + 4, cy - 6, 6, 0, Math.PI * 2);
+        ctx.arc(cx - 7, cy - 6, 5.5, 0, Math.PI * 2);
+        ctx.arc(cx + 4, cy - 6, 5.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#0f172a';
+        ctx.stroke();
+        ctx.fillStyle = INK;
         ctx.beginPath();
-        ctx.arc(cx + 7, cy + 2, 2, 0, Math.PI * 2);
+        ctx.arc(cx + 6, cy + 2, 2, 0, Math.PI * 2);
         ctx.fill();
         break;
       }
 
       case 'FLAG': {
-        ctx.strokeStyle = '#fef08a';
+        ctx.strokeStyle = INK;
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(cx - 10, cy + 14);
-        ctx.lineTo(cx - 10, cy - 17);
+        ctx.lineTo(cx - 10, cy - 16);
         ctx.stroke();
-        ctx.fillStyle = color;
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(cx - 9, cy - 16);
-        ctx.lineTo(cx + 16, cy - 9 + wy);
+        ctx.moveTo(cx - 9, cy - 15);
+        ctx.lineTo(cx + 16, cy - 8 + wy);
         ctx.lineTo(cx - 9, cy - 1);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
         break;
       }
 
       case 'STAR': {
-        ctx.fillStyle = color;
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
         for (let i = 0; i < 10; i++) {
-          const r = i % 2 === 0 ? 18 : 8;
+          const r = i % 2 === 0 ? 17 : 7.5;
           const a = (Math.PI / 5) * i - Math.PI / 2 + frame * 0.1;
           const sx = cx + Math.cos(a) * r;
           const sy = cy + Math.sin(a) * r;
@@ -920,17 +1053,15 @@ export class CanvasRenderer {
         }
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
         ctx.stroke();
         break;
       }
 
       default: {
         ctx.fillStyle = color;
-        this.drawWobblyRect(cx - 16, cy - 14, 32, 28, seed, frame, 1.2);
+        this.drawWobblyRect(cx - 15, cy - 13, 30, 26, seed, frame, 1.1);
         ctx.fill();
-        ctx.strokeStyle = accent;
+        ctx.strokeStyle = accent || INK;
         ctx.lineWidth = 2;
         ctx.stroke();
         break;
@@ -938,48 +1069,105 @@ export class CanvasRenderer {
     }
   }
 
+  /**
+   * 新主人公：ゆるい「えんぴつ君」（方眼ノート・シリーズの顔！）
+   */
   private drawPlayer(state: GridState, frame: number): void {
     const ctx = this.ctx;
     const cx = state.player.x * TILE_SIZE + TILE_SIZE / 2;
     const cy = state.player.y * TILE_SIZE + TILE_SIZE / 2;
-    const wy = wobble(99, frame, 1.5);
+    const wy = wobble(99, frame, 1.3);
 
     ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
 
-    // もこもこ体（Baba風のゆるい白い生き物）
-    ctx.fillStyle = state.player.wearingCoat ? '#fbcfe8' : '#ffffff';
-    ctx.strokeStyle = state.player.wearingCoat ? '#ec4899' : '#e2e8f0';
-    ctx.lineWidth = 2.5;
-
-    // ちょこんとした耳
+    // 足元のちいさな影
+    ctx.fillStyle = 'rgba(34, 38, 52, 0.14)';
     ctx.beginPath();
-    ctx.ellipse(cx - 9, cy - 17 + wy, 4.5, 9, -0.25, 0, Math.PI * 2);
-    ctx.ellipse(cx + 9, cy - 17 + wy, 4.5, 9, 0.25, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + 21, 13, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ちょこちょこ足（2本）
+    const footSwing = frame === 1 ? 1.5 : -1.5;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - 5, cy + 13 + wy);
+    ctx.lineTo(cx - 6, cy + 19 + footSwing);
+    ctx.moveTo(cx + 5, cy + 13 + wy);
+    ctx.lineTo(cx + 6, cy + 19 - footSwing);
+    ctx.stroke();
+
+    // 頭頂部：ピンクの丸い消しゴムキャップ！
+    ctx.fillStyle = '#f472b6';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.3;
+    ctx.beginPath();
+    ctx.roundRect(cx - 11, cy - 23 + wy, 22, 10, [8, 8, 2, 2]);
     ctx.fill();
     ctx.stroke();
 
-    // 胴体
+    // 銀色の金具バンド
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(cx - 11, cy - 15 + wy, 22, 5);
+    ctx.strokeRect(cx - 11, cy - 15 + wy, 22, 5);
+
+    // 黄色い鉛筆ボディ（コート着用時はピンクのもこもこコート！）
+    ctx.fillStyle = state.player.wearingCoat ? '#f9a8d4' : '#facc15';
     ctx.beginPath();
-    ctx.ellipse(cx, cy + 1 + wy, 17, 15, 0, 0, Math.PI * 2);
+    ctx.roundRect(cx - 12, cy - 10 + wy, 24, 21, [2, 2, 7, 7]);
     ctx.fill();
     ctx.stroke();
 
-    // ちいさな足
-    ctx.fillStyle = state.player.wearingCoat ? '#ec4899' : '#ffffff';
+    // 鉛筆の縦ライン（コート未着用時）
+    if (!state.player.wearingCoat) {
+      ctx.strokeStyle = 'rgba(180, 83, 9, 0.35)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, cy - 9 + wy);
+      ctx.lineTo(cx - 4, cy + 10 + wy);
+      ctx.moveTo(cx + 4, cy - 9 + wy);
+      ctx.lineTo(cx + 4, cy + 10 + wy);
+      ctx.stroke();
+    }
+
+    // 下部の削り木＋黒芯ちょこん
+    ctx.fillStyle = '#fde68a';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(cx - 8, cy + 15 + wy, 4, 0, Math.PI * 2);
-    ctx.arc(cx + 8, cy + 15 + wy, 4, 0, Math.PI * 2);
+    ctx.moveTo(cx - 9, cy + 10 + wy);
+    ctx.lineTo(cx + 9, cy + 10 + wy);
+    ctx.lineTo(cx, cy + 18 + wy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.moveTo(cx - 3, cy + 15 + wy);
+    ctx.lineTo(cx + 3, cy + 15 + wy);
+    ctx.lineTo(cx, cy + 18.5 + wy);
+    ctx.closePath();
     ctx.fill();
 
     // つぶらな目（向いている方向へ少し寄る）
     const eyeShiftX =
-      state.player.facing === 'LEFT' ? -4 : state.player.facing === 'RIGHT' ? 4 : 0;
+      state.player.facing === 'LEFT' ? -3.5 : state.player.facing === 'RIGHT' ? 3.5 : 0;
     const eyeShiftY =
-      state.player.facing === 'UP' ? -3 : state.player.facing === 'DOWN' ? 3 : 0;
-    ctx.fillStyle = '#0f172a';
+      state.player.facing === 'UP' ? -2 : state.player.facing === 'DOWN' ? 2 : 0;
+    ctx.fillStyle = INK;
     ctx.beginPath();
-    ctx.arc(cx - 5 + eyeShiftX, cy - 2 + eyeShiftY + wy, 2.7, 0, Math.PI * 2);
-    ctx.arc(cx + 5 + eyeShiftX, cy - 2 + eyeShiftY + wy, 2.7, 0, Math.PI * 2);
+    ctx.arc(cx - 4.5 + eyeShiftX, cy - 1 + eyeShiftY + wy, 2.4, 0, Math.PI * 2);
+    ctx.arc(cx + 4.5 + eyeShiftX, cy - 1 + eyeShiftY + wy, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ほんのりピンクのほっぺ
+    ctx.fillStyle = 'rgba(244, 114, 182, 0.55)';
+    ctx.beginPath();
+    ctx.arc(cx - 8 + eyeShiftX, cy + 3 + eyeShiftY + wy, 2.2, 0, Math.PI * 2);
+    ctx.arc(cx + 8 + eyeShiftX, cy + 3 + eyeShiftY + wy, 2.2, 0, Math.PI * 2);
     ctx.fill();
 
     // コート着用中マフラー
@@ -987,24 +1175,24 @@ export class CanvasRenderer {
       ctx.strokeStyle = '#db2777';
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(cx - 12, cy + 7 + wy);
-      ctx.lineTo(cx + 12, cy + 7 + wy);
+      ctx.moveTo(cx - 12, cy + 5 + wy);
+      ctx.lineTo(cx + 12, cy + 5 + wy);
       ctx.stroke();
     }
 
-    // 手元に持っている文字タイルを頭上にバッジ表示！
+    // 手元の文字タイルを小さな「ふせん」で右上に表示！
     if (state.held) {
-      const bx = cx + 18;
-      const by = cy - 19 + Math.sin(frame * 2) * 1.5;
-      ctx.fillStyle = state.held.isInsert ? '#db2777' : '#f59e0b';
+      const bx = cx + 19;
+      const by = cy - 18 + Math.sin(frame * 2) * 1.5;
+      ctx.fillStyle = state.held.isInsert ? '#fbcfe8' : '#fef08a';
       ctx.beginPath();
-      ctx.roundRect(bx - 12, by - 12, 24, 24, 6);
+      ctx.roundRect(bx - 12, by - 12, 24, 24, 4);
       ctx.fill();
-      ctx.strokeStyle = '#fef08a';
+      ctx.strokeStyle = state.held.isInsert ? '#be185d' : INK;
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = state.held.isInsert ? 'bold 12px monospace' : 'bold 14px monospace';
+      ctx.fillStyle = state.held.isInsert ? '#9d174d' : INK;
+      ctx.font = state.held.isInsert ? 'bold 11px monospace' : 'bold 14px monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(state.held.isInsert ? `+${state.held.char}` : state.held.char, bx, by + 0.5);
@@ -1025,11 +1213,11 @@ export class CanvasRenderer {
     ctx.font = 'bold 14px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.strokeStyle = '#090b12';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4.5;
     const label = fx.text ?? '✨';
     ctx.strokeText(label, cx, cy);
-    ctx.fillStyle = fx.color ?? '#fde047';
+    ctx.fillStyle = '#dc2626';
     ctx.fillText(label, cx, cy);
     ctx.restore();
   }
