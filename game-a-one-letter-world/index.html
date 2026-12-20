@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ONE LETTER WORLD — 英語ワードラダー変身パズル</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-badge">A</span>
+          <div>
+            <h1>ONE LETTER WORLD</h1>
+            <p class="subtitle">1文字だけ変えて、世界を変身させよう</p>
+          </div>
+        </div>
+        <div class="top-controls">
+          <label class="stage-select-wrap">
+            <span>STAGE</span>
+            <select id="stage-select" aria-label="ステージ選択"></select>
+          </label>
+          <button id="btn-sound" class="pill-btn" title="効果音 ON/OFF">🔊 SE ON</button>
+          <button id="btn-jp" class="pill-btn" title="単語の日本語ヒント表示">🇯🇵 訳 ON</button>
+        </div>
+      </header>
+
+      <main class="main-layout">
+        <section class="board-area">
+          <div class="stage-banner">
+            <div class="stage-meta">
+              <span id="stage-number" class="stage-num">STAGE 1</span>
+              <h2 id="stage-title">First Shift</h2>
+              <span id="stage-tag" class="stage-tag">1文字置換</span>
+            </div>
+            <div class="stats">
+              <span>手数: <strong id="move-count">0</strong></span>
+              <span class="par-text">目標: <strong id="par-count">0</strong></span>
+            </div>
+          </div>
+
+          <div class="canvas-wrapper">
+            <canvas id="game-canvas" width="704" height="512"></canvas>
+
+            <!-- 候補選択モーダル（複数変換先があるとき） -->
+            <div id="choice-overlay" class="overlay hidden" role="dialog" aria-label="変身先を選択">
+              <div class="modal-card">
+                <h3 id="choice-title">どれに変身する？</h3>
+                <div id="choice-buttons" class="choice-list"></div>
+                <button id="choice-cancel" class="secondary-btn">キャンセル (Esc)</button>
+              </div>
+            </div>
+
+            <!-- クリアオーバーレイ -->
+            <div id="clear-overlay" class="overlay hidden" role="dialog" aria-label="ステージクリア">
+              <div class="modal-card clear-card">
+                <div class="clear-sparkle">★ STAGE CLEAR! ★</div>
+                <h3 id="clear-stage-name">First Shift</h3>
+                <p id="clear-stats" class="clear-stats"></p>
+                <div id="clear-words" class="clear-words"></div>
+                <div class="modal-actions">
+                  <button id="btn-replay" class="secondary-btn">もう一度</button>
+                  <button id="btn-next-stage" class="primary-btn">次のステージへ →</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="action-bar">
+            <button id="btn-action" class="primary-btn">✨ 変身 / 調べる (Space)</button>
+            <button id="btn-drop" class="secondary-btn">置く / 拾う (E)</button>
+            <button id="btn-undo" class="secondary-btn">↩ 1手戻す (Z)</button>
+            <button id="btn-reset" class="secondary-btn">↻ やり直す (R)</button>
+            <button id="btn-hint" class="hint-btn">💡 ヒント (H)</button>
+          </div>
+        </section>
+
+        <aside class="sidebar">
+          <div class="panel">
+            <h3>手元の文字</h3>
+            <div id="held-slot" class="held-slot empty">
+              <span class="held-empty-text">なし</span>
+            </div>
+            <p id="held-desc" class="panel-note">床の文字タイルの上を歩くと自動で拾えます。</p>
+          </div>
+
+          <div class="panel">
+            <h3>いま出来るアクション</h3>
+            <div id="context-actions" class="context-actions">
+              <p class="panel-note">オブジェクトの隣に立つと、変身できる候補が表示されます。</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>ヒント</h3>
+            <div id="hint-box" class="hint-box">
+              <p class="panel-note">困ったら「💡 ヒント (H)」を押すと、段階的にヒントが開きます。</p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3>変身ログ（英単語ミニ辞書）</h3>
+            <ul id="word-log" class="word-log">
+              <li class="log-empty">まだ変身していません</li>
+            </ul>
+          </div>
+
+          <div class="panel keys-panel">
+            <h3>操作キー</h3>
+            <div class="keys-grid">
+              <span><kbd>↑↓←→</kbd> / <kbd>WASD</kbd></span><span>移動・押す</span>
+              <span><kbd>Space</kbd> / <kbd>Enter</kbd></span><span>変身・ギミック発動</span>
+              <span><kbd>E</kbd></span><span>文字を置く・拾う</span>
+              <span><kbd>Z</kbd></span><span>1手戻す（Undo）</span>
+              <span><kbd>R</kbd></span><span>やり直す（Reset）</span>
+              <span><kbd>H</kbd></span><span>ヒントを見る</span>
+            </div>
+          </div>
+        </aside>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
