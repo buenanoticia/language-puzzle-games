@@ -9,6 +9,9 @@ export type TileType =
   | 'FLAME_WALL'
   | 'OLD_WALL'
   | 'CHASM'
+  | 'VINE_WALL'
+  | 'QUICKSAND'
+  | 'FAKE_WALL'
   | 'GOAL';
 
 export type MergeLayout = 'HORIZONTAL' | 'VERTICAL' | 'ENCLOSE';
@@ -23,6 +26,8 @@ export interface KanjiRecipe {
 export interface KanjiInfo {
   char: string;
   reading: string;
+  en: string;
+  jlpt: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
   meaning: string;
   origin: string;
   pushable: boolean;
@@ -40,7 +45,7 @@ export interface KanjiEntity {
   isHard?: boolean;
   /** trueなら重すぎて男（怪力）でないと押せない */
   isHeavyIron?: boolean;
-  /** 敵の「人」か分身の「人」か */
+  /** 敵の「人」か分身の「人」か連動ユニットか */
   role?: 'ENEMY' | 'ALLY' | 'STRONG_UNIT';
 }
 
@@ -91,6 +96,8 @@ export interface GridState {
   isDarkBase: boolean;
   isLit: boolean;
   toxicDiluted: boolean;
+  quicksandSolid: boolean;
+  chasmBridged: boolean;
   player: {
     x: number;
     y: number;

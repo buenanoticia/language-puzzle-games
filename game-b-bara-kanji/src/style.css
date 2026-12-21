@@ -24,10 +24,14 @@ body {
   min-height: 100vh;
 }
 
+.hidden {
+  display: none !important;
+}
+
 #app {
-  max-width: 1120px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 16px 20px 28px;
+  padding: 14px 18px 28px;
 }
 
 .topbar {
@@ -35,8 +39,8 @@ body {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: 10px;
+  margin-bottom: 14px;
 }
 
 .brand {
@@ -63,14 +67,14 @@ body {
 
 .brand h1 {
   margin: 0;
-  font-size: 21px;
+  font-size: 20px;
   font-family: 'Hiragino Mincho ProN', 'Yu Mincho', serif;
   letter-spacing: 0.06em;
 }
 
 .title-en {
   font-family: monospace;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--muted);
   margin-left: 6px;
 }
@@ -84,8 +88,33 @@ body {
 .top-controls {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   flex-wrap: wrap;
+}
+
+.mode-tabs {
+  display: flex;
+  background: var(--washi-warm);
+  border: 2px solid var(--sumi);
+  border-radius: 999px;
+  padding: 2px;
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+
+.mode-tab {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 12px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.mode-tab.active {
+  background: var(--sumi);
+  color: #fff;
 }
 
 .stage-select-wrap {
@@ -95,7 +124,7 @@ body {
   background: var(--washi);
   border: 2px solid var(--sumi);
   border-radius: 999px;
-  padding: 5px 12px;
+  padding: 5px 11px;
   font-size: 12px;
   color: var(--muted);
   box-shadow: 2px 2px 0 var(--shadow);
@@ -106,9 +135,10 @@ body {
   color: var(--sumi);
   border: none;
   font-weight: 800;
-  font-size: 13px;
+  font-size: 12.5px;
   outline: none;
   cursor: pointer;
+  max-width: 170px;
 }
 
 .pill-btn {
@@ -116,7 +146,7 @@ body {
   color: var(--sumi);
   border: 2px solid var(--sumi);
   border-radius: 999px;
-  padding: 6px 13px;
+  padding: 6px 12px;
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
@@ -127,14 +157,20 @@ body {
   background: #fef3c7;
 }
 
+.pill-btn.active {
+  background: #dbeafe;
+  border-color: #1d4ed8;
+  color: #1e3a8a;
+}
+
 .main-layout {
   display: grid;
-  grid-template-columns: minmax(0, 720px) minmax(260px, 1fr);
-  gap: 18px;
+  grid-template-columns: minmax(0, 720px) minmax(300px, 1fr);
+  gap: 16px;
   align-items: start;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 980px) {
   .main-layout {
     grid-template-columns: 1fr;
   }
@@ -176,7 +212,7 @@ body {
 
 .stage-meta h2 {
   margin: 0;
-  font-size: 19px;
+  font-size: 18px;
   font-family: 'Hiragino Mincho ProN', serif;
 }
 
@@ -192,15 +228,26 @@ body {
 
 .stats {
   display: flex;
-  gap: 14px;
-  font-size: 13px;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 
 .stats strong {
   color: var(--sumi);
   font-family: monospace;
-  font-size: 15px;
+  font-size: 14.5px;
+}
+
+.progress-badge {
+  background: #fef9c3;
+  border: 1.5px solid var(--sumi);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--sumi);
 }
 
 .canvas-wrapper {
@@ -235,9 +282,9 @@ button {
   color: #fff;
   border: 2px solid var(--sumi);
   border-radius: 10px;
-  padding: 8px 15px;
+  padding: 8px 14px;
   font-weight: 800;
-  font-size: 13px;
+  font-size: 12.5px;
   cursor: pointer;
   box-shadow: 2.5px 2.5px 0 var(--sumi);
 }
@@ -257,15 +304,20 @@ button {
   color: var(--sumi);
   border: 2px solid var(--sumi);
   border-radius: 10px;
-  padding: 8px 13px;
+  padding: 8px 12px;
   font-weight: 800;
-  font-size: 13px;
+  font-size: 12.5px;
   cursor: pointer;
   box-shadow: 2px 2px 0 var(--shadow);
 }
 
 .secondary-btn:hover {
   background: #f0e7d6;
+}
+
+.secondary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .hint-btn {
@@ -275,7 +327,7 @@ button {
   border-radius: 10px;
   padding: 8px 13px;
   font-weight: 800;
-  font-size: 13px;
+  font-size: 12.5px;
   cursor: pointer;
   margin-left: auto;
   box-shadow: 2px 2px 0 var(--sumi);
@@ -284,14 +336,14 @@ button {
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
 }
 
 .panel {
   background: var(--washi);
   border: 2px solid var(--sumi);
   border-radius: 14px;
-  padding: 12px 14px;
+  padding: 11px 13px;
   box-shadow: 3px 3px 0 var(--shadow);
 }
 
@@ -303,13 +355,274 @@ button {
   padding-bottom: 5px;
 }
 
+.panel-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.5px dashed var(--border);
+  padding-bottom: 5px;
+  margin-bottom: 8px;
+}
+
+.panel-row-head h3 {
+  margin: 0;
+  border: none;
+  padding: 0;
+}
+
+.mini-badge {
+  font-size: 11px;
+  font-weight: 800;
+  background: #fef08a;
+  border: 1.5px solid var(--sumi);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
 .panel-note {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--muted);
+  line-height: 1.45;
+}
+
+/* エディタ専用UI */
+.slot-controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.slot-select {
+  flex: 1;
+  min-width: 0;
+  border: 1.8px solid var(--sumi);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--washi-warm);
+  color: var(--sumi);
+}
+
+.mini-btn {
+  background: var(--washi-warm);
+  border: 1.8px solid var(--sumi);
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  color: var(--sumi);
+  white-space: nowrap;
+}
+
+.mini-btn:hover {
+  background: #fef08a;
+}
+
+.solver-result {
+  font-size: 12px;
   line-height: 1.5;
 }
 
+.solver-ok {
+  background: #dcfce7;
+  border: 1.5px solid #16a34a;
+  color: #14532d;
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-weight: 800;
+}
+
+.solver-fail {
+  background: #fee2e2;
+  border: 1.5px solid #dc2626;
+  color: #991b1b;
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-weight: 800;
+}
+
+.solver-warn {
+  background: #fef9c3;
+  border: 1.5px solid #ca8a04;
+  color: #713f12;
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-weight: 800;
+}
+
+.solver-steps {
+  margin-top: 7px;
+  max-height: 76px;
+  overflow-y: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: var(--washi-warm);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px;
+}
+
+.step-chip {
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: 800;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.step-chip.playing {
+  background: var(--shu);
+  color: #fff;
+  border-color: var(--sumi);
+}
+
+.palette-tabs {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.ptab {
+  flex: 1;
+  background: var(--washi-warm);
+  border: 1.5px solid var(--border);
+  border-radius: 7px;
+  padding: 5px 4px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.ptab.active {
+  background: var(--sumi);
+  border-color: var(--sumi);
+  color: #fff;
+}
+
+.palette-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  max-height: 185px;
+  overflow-y: auto;
+}
+
+.pal-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 2px;
+  background: var(--washi-warm);
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  min-height: 44px;
+  color: var(--sumi);
+}
+
+.pal-btn:hover {
+  border-color: var(--sumi);
+}
+
+.pal-btn.selected {
+  background: #fef08a;
+  border: 2px solid var(--shu);
+  box-shadow: 2px 2px 0 var(--shu);
+}
+
+.pal-glyph {
+  font-family: 'Hiragino Mincho ProN', serif;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.pal-label {
+  font-size: 9px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.modifiers-row {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.meta-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.meta-form input[type='text'],
+.meta-form input[type='number'] {
+  width: 100%;
+  border: 1.5px solid var(--border);
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  background: #fff;
+  color: var(--sumi);
+}
+
+.meta-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.par-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.par-input-wrap input {
+  width: 52px !important;
+}
+
+.dark-check {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.export-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ed-toast {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #15803d;
+}
+
+/* プレイ側パネル */
 .context-actions {
   display: flex;
   flex-direction: column;
@@ -440,24 +753,20 @@ kbd {
   line-height: 1.4;
 }
 
-.overlay.hidden {
-  display: none;
-}
-
 .modal-card {
   background: var(--washi);
   border: 3px solid var(--sumi);
   border-radius: 16px;
   padding: 20px 22px;
   min-width: 280px;
-  max-width: 90%;
+  max-width: 92%;
   text-align: center;
   box-shadow: 6px 6px 0 var(--sumi);
 }
 
 .dex-card {
-  max-height: 88%;
-  width: 520px;
+  max-height: 90%;
+  width: 580px;
   display: flex;
   flex-direction: column;
 }
@@ -465,7 +774,7 @@ kbd {
 .dex-list {
   overflow-y: auto;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 8px;
   margin-bottom: 14px;
   text-align: left;
@@ -480,22 +789,29 @@ kbd {
 
 .dex-char {
   font-family: 'Hiragino Mincho ProN', serif;
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 900;
-  margin-right: 6px;
+  margin-right: 5px;
 }
 
 .dex-read {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--shu);
   font-weight: 700;
 }
 
+.dex-recipe {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #1e3a8a;
+  margin-top: 2px;
+}
+
 .dex-desc {
-  margin: 4px 0 0;
-  font-size: 11px;
+  margin: 3px 0 0;
+  font-size: 10.5px;
   color: var(--muted);
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
 .hanko-stamp {
@@ -550,5 +866,6 @@ kbd {
 .modal-actions {
   display: flex;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
+  flex-wrap: wrap;
 }

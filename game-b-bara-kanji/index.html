@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>バラ漢字 — 漢字分解＆合体パズル</title>
+    <title>バラ漢字 — 漢字分解＆合体パズル (99問エディタ＆自動ソルバー)</title>
   </head>
   <body>
     <div id="app">
@@ -16,12 +16,17 @@
           </div>
         </div>
         <div class="top-controls">
+          <div class="mode-tabs" role="tablist">
+            <button id="tab-play" class="mode-tab active" role="tab">🎮 プレイ</button>
+            <button id="tab-editor" class="mode-tab" role="tab">🛠️ エディタ (99問)</button>
+          </div>
           <label class="stage-select-wrap">
-            <span>第</span>
+            <span>問題</span>
             <select id="stage-select" aria-label="ステージ選択"></select>
           </label>
+          <button id="btn-learn" class="pill-btn" title="日本語学習者向けふりがな・英語・JLPT表示">🎓 学習 OFF</button>
           <button id="btn-sound" class="pill-btn" title="効果音 ON/OFF">🔊 音 ON</button>
-          <button id="btn-dex" class="pill-btn" title="発見した漢字図鑑">📖 図鑑 (<span id="dex-count">0</span>)</button>
+          <button id="btn-dex" class="pill-btn" title="発見した漢字図鑑・レシピ一覧">📖 図鑑 (<span id="dex-count">0</span>)</button>
         </div>
       </header>
 
@@ -36,6 +41,7 @@
             <div class="stats">
               <span>手数: <strong id="move-count">0</strong></span>
               <span>目標: <strong id="par-count">0</strong></span>
+              <span id="progress-badge" class="progress-badge">収録 10 / 99</span>
             </div>
           </div>
 
@@ -51,10 +57,10 @@
               </div>
             </div>
 
-            <!-- 漢字図鑑モーダル -->
-            <div id="dex-overlay" class="overlay hidden" role="dialog" aria-label="漢字図鑑">
+            <!-- 漢字図鑑＆レシピモーダル -->
+            <div id="dex-overlay" class="overlay hidden" role="dialog" aria-label="漢字図鑑と合体レシピ">
               <div class="modal-card dex-card">
-                <h3>📖 発見した漢字図鑑</h3>
+                <h3>📖 漢字図鑑 ＆ 合体レシピ一覧</h3>
                 <div id="dex-list" class="dex-list"></div>
                 <button id="dex-close" class="primary-btn">閉じる</button>
               </div>
@@ -69,21 +75,33 @@
                 <div id="clear-kanji" class="clear-kanji"></div>
                 <div class="modal-actions">
                   <button id="btn-replay" class="secondary-btn">もう一度</button>
+                  <button id="btn-back-editor" class="secondary-btn hidden">🛠️ エディタに戻る</button>
                   <button id="btn-next-stage" class="primary-btn">次の問題へ →</button>
                 </div>
               </div>
             </div>
           </div>
 
-          <div class="action-bar">
+          <!-- プレイ用アクションバー -->
+          <div id="play-action-bar" class="action-bar">
             <button id="btn-split" class="primary-btn">✂ 分解する (Space)</button>
             <button id="btn-undo" class="secondary-btn">↩ 1手戻す (Z)</button>
             <button id="btn-reset" class="secondary-btn">↻ やり直す (R)</button>
+            <button id="btn-play-to-editor" class="secondary-btn">🛠️ この問題を編集</button>
             <button id="btn-hint" class="hint-btn">💡 ヒント (H)</button>
+          </div>
+
+          <!-- エディタ用アクションバー -->
+          <div id="editor-action-bar" class="action-bar hidden">
+            <button id="btn-ed-solve" class="primary-btn">🤖 自動ソルバーで検証 (BFS)</button>
+            <button id="btn-ed-replay-sol" class="secondary-btn" disabled>▶ 解法を自動再生</button>
+            <button id="btn-ed-testplay" class="hint-btn">🎮 この問題を試遊</button>
+            <button id="btn-ed-save" class="secondary-btn">💾 保存</button>
           </div>
         </section>
 
-        <aside class="sidebar">
+        <!-- プレイモード用サイドバー -->
+        <aside id="play-sidebar" class="sidebar">
           <div class="panel">
             <h3>いま出来る分解</h3>
             <div id="context-actions" class="context-actions">
@@ -115,10 +133,78 @@
             <div class="keys-grid">
               <span><kbd>↑↓←→</kbd> / <kbd>WASD</kbd></span><span>移動・押して合体</span>
               <span><kbd>Space</kbd> / <kbd>Enter</kbd></span><span>隣接漢字を分解</span>
-              <span><kbd>Z</kbd></span><span>1手戻す（Undo）</span>
-              <span><kbd>R</kbd></span><span>やり直す（Reset）</span>
+              <span><kbd>Z</kbd> / <kbd>R</kbd></span><span>1手戻す / やり直し</span>
               <span><kbd>H</kbd></span><span>ヒントを見る</span>
             </div>
+          </div>
+        </aside>
+
+        <!-- エディタ＆自動ソルバー用サイドバー -->
+        <aside id="editor-sidebar" class="sidebar hidden">
+          <!-- 1. 99問スロット管理 -->
+          <div class="panel">
+            <div class="panel-row-head">
+              <h3>📚 99問スロット管理</h3>
+              <span id="ed-progress-text" class="mini-badge">10 / 99 問</span>
+            </div>
+            <div class="slot-controls">
+              <select id="ed-slot-select" class="slot-select" aria-label="99問スロット選択"></select>
+              <button id="btn-ed-next-empty" class="mini-btn" title="次の空きスロットへ移動">＋空き問</button>
+              <button id="btn-ed-clear" class="mini-btn" title="白紙（または公式初期状態）に戻す">白紙</button>
+            </div>
+            <p class="panel-note">左クリック（ドラッグ可）で配置、右クリックで消去。全10章×99問まで保存できます。</p>
+          </div>
+
+          <!-- 2. 自動ソルバー結果パネル -->
+          <div class="panel solver-panel">
+            <div class="panel-row-head">
+              <h3>🤖 BFS 自動ソルバー</h3>
+              <button id="btn-ed-apply-par" class="mini-btn hidden">最短を目標に反映</button>
+            </div>
+            <div id="solver-result" class="solver-result">
+              <p class="panel-note">「🤖 自動ソルバーで検証」を押すと、クリア可否・最短手数・意図しない抜け道を自動チェックします。</p>
+            </div>
+            <div id="solver-steps" class="solver-steps hidden"></div>
+          </div>
+
+          <!-- 3. ペイントパレット -->
+          <div class="panel">
+            <h3>🎨 配置パレット</h3>
+            <div class="palette-tabs">
+              <button id="ptab-terrain" class="ptab active">地形・主人公</button>
+              <button id="ptab-basic" class="ptab">基本漢字 (21)</button>
+              <button id="ptab-compound" class="ptab">合成漢字 (22)</button>
+            </div>
+            <div id="palette-grid" class="palette-grid"></div>
+            <div id="entity-modifiers" class="modifiers-row hidden">
+              <label><input type="radio" name="ent-mod" value="NORMAL" checked /> 通常</label>
+              <label><input type="radio" name="ent-mod" value="ENEMY" /> 敵(人)</label>
+              <label><input type="radio" name="ent-mod" value="ALLY" /> 分身(人)</label>
+              <label><input type="radio" name="ent-mod" value="IRON" /> 鉄の岩</label>
+            </div>
+          </div>
+
+          <!-- 4. ステージ設定＆コード出力 -->
+          <div class="panel">
+            <h3>📝 問題設定 ＆ 書き出し</h3>
+            <div class="meta-form">
+              <input id="ed-title" type="text" placeholder="タイトル（例：夜明け）" />
+              <div class="meta-row">
+                <input id="ed-tag" type="text" placeholder="章・タグ" />
+                <label class="par-input-wrap">目標<input id="ed-par" type="number" min="1" max="99" value="12" /></label>
+                <label class="dark-check"><input id="ed-dark" type="checkbox" /> 🌙暗闇</label>
+              </div>
+              <input id="ed-hint-1" type="text" placeholder="ヒント1（方針）" />
+              <input id="ed-hint-2" type="text" placeholder="ヒント2（使う漢字）" />
+              <input id="ed-hint-3" type="text" placeholder="ヒント3（解法）" />
+            </div>
+            <div class="export-row">
+              <button id="btn-ed-copy-ts" class="mini-btn">📋 TSコピー</button>
+              <button id="btn-ed-export-json" class="mini-btn">💾 JSON書出</button>
+              <button id="btn-ed-import-json" class="mini-btn">📂 JSON読込</button>
+              <input id="file-import-json" type="file" accept=".json" class="hidden" />
+            </div>
+            <p id="ed-toast" class="ed-toast hidden"></p>
           </div>
         </aside>
       </main>

@@ -28,10 +28,45 @@ export function parseTileChar(ch: string): TileType {
       return 'OLD_WALL';
     case '~':
       return 'CHASM';
+    case 'V':
+      return 'VINE_WALL';
+    case 'Q':
+      return 'QUICKSAND';
+    case '?':
+      return 'FAKE_WALL';
     case '*':
       return 'GOAL';
     default:
       return 'FLOOR';
+  }
+}
+
+export function tileTypeToChar(tile: TileType): string {
+  switch (tile) {
+    case 'SOLID_WALL':
+      return '#';
+    case 'SWITCH':
+      return 'S';
+    case 'GATE':
+      return 'G';
+    case 'TOXIC':
+      return 'T';
+    case 'FLAME_WALL':
+      return 'F';
+    case 'OLD_WALL':
+      return 'O';
+    case 'CHASM':
+      return '~';
+    case 'VINE_WALL':
+      return 'V';
+    case 'QUICKSAND':
+      return 'Q';
+    case 'FAKE_WALL':
+      return '?';
+    case 'GOAL':
+      return '*';
+    default:
+      return '.';
   }
 }
 

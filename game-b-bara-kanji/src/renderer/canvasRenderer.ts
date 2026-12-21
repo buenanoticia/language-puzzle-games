@@ -11,8 +11,14 @@ function wobble(seed: number, frame: number, amp = 1.2): number {
   return ((s - Math.floor(s)) * 2 - 1) * amp;
 }
 
+export interface RenderOptions {
+  editorMode?: boolean;
+  hoverCell?: { x: number; y: number } | null;
+}
+
 export class KanjiCanvasRenderer {
   private ctx: CanvasRenderingContext2D;
+  public showLearningMeta = false;
 
   constructor(private canvas: HTMLCanvasElement) {
     const context = canvas.getContext('2d');
@@ -24,7 +30,8 @@ export class KanjiCanvasRenderer {
     state: GridState,
     splits: SplitOption[],
     effects: VisualEffect[],
-    nowMs: number
+    nowMs: number,
+    options: RenderOptions = {}
   ): void {
     const frame = Math.floor(nowMs / 230) % 3;
     const targetW = state.width * TILE_SIZE;
@@ -35,7 +42,7 @@ export class KanjiCanvasRenderer {
     }
 
     // 1. 和紙・原稿用紙の背景
-    this.drawGenkouyoushi(targetW, targetH);
+    this.drawGenkouyoushi(targetW, targetH, Boolean(options.editorMode));
 
     // 2. 地形タイル
     for (let y = 0; y < state.height; y++) {
@@ -46,37 +53,65 @@ export class KanjiCanvasRenderer {
 
     // 3. 漢字オブジェクト
     const splitSet = new Set(splits.map((s) => s.entityId));
-    // 通行可能漢字（休・間・仙）を先に描き、その上に他を描く
     const sorted = [...state.entities].sort((a, b) => {
       const pa = getKanjiInfo(a.char).passable ? 0 : 1;
       const pb = getKanjiInfo(b.char).passable ? 0 : 1;
       return pa - pb;
     });
     for (const ent of sorted) {
-      this.drawKanjiEntity(ent, splitSet.has(ent.id), frame);
+      this.drawKanjiEntity(ent, !options.editorMode && splitSet.has(ent.id), frame);
     }
 
     // 4. 主人公「ゆるい ふで君」
     this.drawPlayer(state, frame);
 
-    // 5. 暗闇ヴェール（明がない間は周囲2.3マスのみ照らす）
-    if (!state.isLit) {
+    // 5. 暗闇ヴェール（エディタ編集中は視認性のため無効、代わりに暗闇バッジ表示）
+    if (!state.isLit && !options.editorMode) {
       this.drawDarkness(state, targetW, targetH);
+    } else if (state.isDarkBase && options.editorMode) {
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.fillStyle = 'rgba(38, 35, 34, 0.72)';
+      ctx.beginPath();
+      ctx.roundRect(10, 10, 132, 24, 6);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🌙 暗闇ステージ設定中', 18, 22);
+      ctx.restore();
     }
 
-    // 6. エフェクト
+    // 6. エディタ用ホバーカーソル＆座標ガイド
+    if (options.editorMode && options.hoverCell) {
+      const { x: hx, y: hy } = options.hoverCell;
+      if (hx >= 0 && hy >= 0 && hx < state.width && hy < state.height) {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.strokeStyle = SHU;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(hx * TILE_SIZE + 2, hy * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+        ctx.fillStyle = 'rgba(201, 58, 43, 0.14)';
+        ctx.fillRect(hx * TILE_SIZE + 2, hy * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+        ctx.restore();
+      }
+    }
+
+    // 7. エフェクト
     for (const fx of effects) {
       this.drawEffect(fx, nowMs);
     }
   }
 
-  private drawGenkouyoushi(width: number, height: number): void {
+  private drawGenkouyoushi(width: number, height: number, editorMode: boolean): void {
     const ctx = this.ctx;
-    ctx.fillStyle = WASHI;
+    ctx.fillStyle = editorMode ? '#fffbf0' : WASHI;
     ctx.fillRect(0, 0, width, height);
 
-    // 淡い草色の原稿用紙マス目
-    ctx.strokeStyle = 'rgba(104, 145, 102, 0.30)';
+    ctx.strokeStyle = editorMode
+      ? 'rgba(201, 58, 43, 0.25)'
+      : 'rgba(104, 145, 102, 0.30)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = 0; x <= width; x += TILE_SIZE) {
@@ -89,7 +124,6 @@ export class KanjiCanvasRenderer {
     }
     ctx.stroke();
 
-    // 薄い十字ガイド（習字のお手本マス風）
     ctx.save();
     ctx.strokeStyle = 'rgba(104, 145, 102, 0.12)';
     ctx.setLineDash([3, 3]);
@@ -138,7 +172,6 @@ export class KanjiCanvasRenderer {
 
     switch (tile) {
       case 'SOLID_WALL': {
-        // 淡墨の水彩塗り＋筆ハッチング
         ctx.fillStyle = '#ddd7cb';
         this.drawWobblyRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6, seed, frame, 0.9);
         ctx.fill();
@@ -161,7 +194,6 @@ export class KanjiCanvasRenderer {
       }
 
       case 'GOAL': {
-        // 朱印「完」のゴールスタンプ！
         const cx = x + TILE_SIZE / 2;
         const cy = y + TILE_SIZE / 2;
         ctx.fillStyle = 'rgba(201, 58, 43, 0.14)';
@@ -228,7 +260,6 @@ export class KanjiCanvasRenderer {
 
       case 'TOXIC': {
         if (state.toxicDiluted) {
-          // 淡で薄まった浅瀬！
           ctx.fillStyle = '#ccfbf1';
           ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
           ctx.strokeStyle = '#14b8a6';
@@ -238,7 +269,6 @@ export class KanjiCanvasRenderer {
           ctx.quadraticCurveTo(x + 32, y + 20 + frame * 2, x + 52, y + 26);
           ctx.stroke();
         } else {
-          // 濃い紫の毒沼
           ctx.fillStyle = '#c084fc';
           ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
           ctx.fillStyle = '#7e22ce';
@@ -289,20 +319,107 @@ export class KanjiCanvasRenderer {
       }
 
       case 'CHASM': {
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-        ctx.strokeStyle = '#94a3b8';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(x + 10, y + 18);
-        ctx.lineTo(x + 32, y + 36);
-        ctx.lineTo(x + 54, y + 18);
+        if (state.chasmBridged) {
+          ctx.fillStyle = '#bbf7d0';
+          ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          ctx.strokeStyle = '#15803d';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(x + 6, y + 20);
+          ctx.lineTo(x + TILE_SIZE - 6, y + 20);
+          ctx.moveTo(x + 6, y + 44);
+          ctx.lineTo(x + TILE_SIZE - 6, y + 44);
+          ctx.stroke();
+          ctx.fillStyle = '#166534';
+          ctx.font = 'bold 11px serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('橋', x + TILE_SIZE / 2, y + TILE_SIZE / 2);
+        } else {
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(x + 10, y + 18);
+          ctx.lineTo(x + 32, y + 36);
+          ctx.lineTo(x + 54, y + 18);
+          ctx.stroke();
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = 'bold 11px serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('谷', x + TILE_SIZE / 2, y + TILE_SIZE - 14);
+        }
+        break;
+      }
+
+      case 'VINE_WALL': {
+        ctx.fillStyle = '#dcfce7';
+        this.drawWobblyRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8, seed, frame, 1.2);
+        ctx.fill();
+        ctx.strokeStyle = '#15803d';
+        ctx.lineWidth = 2.6;
         ctx.stroke();
-        ctx.fillStyle = '#cbd5e1';
-        ctx.font = 'bold 11px serif';
+        // イバラの曲線
+        ctx.beginPath();
+        ctx.moveTo(x + 10, y + 50);
+        ctx.quadraticCurveTo(x + 32, y + 10, x + 54, y + 48);
+        ctx.moveTo(x + 12, y + 18);
+        ctx.quadraticCurveTo(x + 32, y + 54, x + 52, y + 16);
+        ctx.stroke();
+        ctx.fillStyle = '#14532d';
+        ctx.font = 'bold 12px serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('谷', x + TILE_SIZE / 2, y + TILE_SIZE - 14);
+        ctx.fillText('荊', x + TILE_SIZE / 2, y + TILE_SIZE / 2);
+        break;
+      }
+
+      case 'QUICKSAND': {
+        if (state.quicksandSolid) {
+          ctx.fillStyle = '#fef3c7';
+          ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(x + 6, y + 6, TILE_SIZE - 12, TILE_SIZE - 12);
+          ctx.fillStyle = '#92400e';
+          ctx.font = 'bold 11px serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('固', x + TILE_SIZE / 2, y + TILE_SIZE / 2);
+        } else {
+          ctx.fillStyle = '#d6b48a';
+          ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 16 - frame * 2, 0, Math.PI * 1.6);
+          ctx.stroke();
+          ctx.fillStyle = '#451a03';
+          ctx.font = 'bold 11px serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('沼', x + TILE_SIZE / 2, y + TILE_SIZE / 2);
+        }
+        break;
+      }
+
+      case 'FAKE_WALL': {
+        ctx.fillStyle = '#e0e7ff';
+        this.drawWobblyRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8, seed, frame, 1.1);
+        ctx.fill();
+        ctx.save();
+        ctx.strokeStyle = '#4338ca';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = '#3730a3';
+        ctx.font = 'bold 15px serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('偽', x + TILE_SIZE / 2, y + TILE_SIZE / 2);
         break;
       }
 
@@ -322,17 +439,15 @@ export class KanjiCanvasRenderer {
 
     ctx.save();
 
-    if (info.passable) {
+    if (info.passable && ent.char !== '完') {
       ctx.globalAlpha = 0.72;
     }
 
-    // 札の影
-    if (!info.passable) {
+    if (!info.passable || ent.char === '完') {
       ctx.fillStyle = 'rgba(38, 35, 34, 0.16)';
       ctx.fillRect(x + 9, y + 10, TILE_SIZE - 14, TILE_SIZE - 14);
     }
 
-    // 漢字札の背景色
     if (ent.isHeavyIron) {
       ctx.fillStyle = '#64748b';
     } else if (ent.role === 'ENEMY') {
@@ -348,12 +463,17 @@ export class KanjiCanvasRenderer {
     this.drawWobblyRect(x + 6, y + 6, TILE_SIZE - 12, TILE_SIZE - 12, seed, frame, 1.0);
     ctx.fill();
 
-    // 枠線
-    ctx.strokeStyle = ent.role === 'ENEMY' ? SHU : ent.role === 'STRONG_UNIT' ? '#ea580c' : SUMI;
-    ctx.lineWidth = ent.isHeavyIron ? 3.2 : 2.3;
+    ctx.strokeStyle =
+      ent.char === '完'
+        ? SHU
+        : ent.role === 'ENEMY'
+          ? SHU
+          : ent.role === 'STRONG_UNIT'
+            ? '#ea580c'
+            : SUMI;
+    ctx.lineWidth = ent.isHeavyIron || ent.char === '完' ? 3.2 : 2.3;
     ctx.stroke();
 
-    // 鉄の岩リベット
     if (ent.isHeavyIron) {
       ctx.fillStyle = '#cbd5e1';
       for (const [rx, ry] of [
@@ -368,14 +488,32 @@ export class KanjiCanvasRenderer {
       }
     }
 
-    // 漢字本体（筆文字風）
-    ctx.fillStyle = ent.isHeavyIron ? '#ffffff' : SUMI;
-    ctx.font = '900 31px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif';
+    // 漢字本体（学習表示ON時は少し上に寄せて下にふりがな/英語を出す）
+    const kanjiOffsetY = this.showLearningMeta ? -4 : 1;
+    ctx.fillStyle = ent.isHeavyIron ? '#ffffff' : ent.char === '完' ? SHU : SUMI;
+    ctx.font = this.showLearningMeta
+      ? '900 26px "Hiragino Mincho ProN", "Yu Mincho", serif'
+      : '900 31px "Hiragino Mincho ProN", "Yu Mincho", serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(ent.char, cx + wobble(seed, frame, 0.5), cy + 1);
+    ctx.fillText(ent.char, cx + wobble(seed, frame, 0.5), cy + kanjiOffsetY);
 
-    // 役割バッジ（敵・分身・連動・鉄）
+    // 学習モード（日本語初学者向け：ふりがな＆英語＋JLPT）
+    if (this.showLearningMeta) {
+      ctx.fillStyle = 'rgba(255, 253, 247, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(x + 7, y + TILE_SIZE - 19, TILE_SIZE - 14, 13, 3);
+      ctx.fill();
+      ctx.fillStyle = SUMI;
+      ctx.font = 'bold 8.5px sans-serif';
+      ctx.fillText(`${info.reading}/${info.en}`, cx, y + TILE_SIZE - 12);
+
+      ctx.fillStyle = '#1e3a8a';
+      ctx.font = 'bold 8px monospace';
+      ctx.fillText(info.jlpt, x + 15, y + 13);
+    }
+
+    // 役割バッジ
     if (ent.role === 'ENEMY') {
       ctx.fillStyle = SHU;
       ctx.font = 'bold 9px sans-serif';
@@ -392,13 +530,12 @@ export class KanjiCanvasRenderer {
       ctx.fillStyle = '#fde047';
       ctx.font = 'bold 9px sans-serif';
       ctx.fillText('鉄', x + TILE_SIZE - 14, y + 14);
-    } else if (info.passable) {
+    } else if (info.passable && ent.char !== '完') {
       ctx.fillStyle = '#0f766e';
       ctx.font = 'bold 9px sans-serif';
       ctx.fillText('通', x + TILE_SIZE - 14, y + 14);
     }
 
-    // 分解可能ハイライト（朱色の破線＋ハサミ）
     if (canSplit) {
       ctx.globalAlpha = 1;
       ctx.strokeStyle = frame % 2 === 0 ? SHU : '#ea580c';
@@ -422,9 +559,6 @@ export class KanjiCanvasRenderer {
     ctx.restore();
   }
 
-  /**
-   * 新主人公：ゆるい「ふで君」（筆のゆるキャラ！）
-   */
   private drawPlayer(state: GridState, frame: number): void {
     const ctx = this.ctx;
     const cx = state.player.x * TILE_SIZE + TILE_SIZE / 2;
@@ -435,7 +569,6 @@ export class KanjiCanvasRenderer {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    // 仙人状態なら足元にふわふわ白い雲！
     if (state.player.isHermit) {
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = '#7c3aed';
@@ -453,7 +586,6 @@ export class KanjiCanvasRenderer {
       ctx.fill();
     }
 
-    // 墨のちょこちょこ足
     const swing = frame === 1 ? 1.5 : -1.5;
     ctx.strokeStyle = SUMI;
     ctx.lineWidth = 3;
@@ -464,7 +596,6 @@ export class KanjiCanvasRenderer {
     ctx.lineTo(cx + 6, cy + 18 - swing);
     ctx.stroke();
 
-    // 頭頂部：白い筆の穂先＋てっぺんに墨色！
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = SUMI;
     ctx.lineWidth = 2.2;
@@ -476,7 +607,6 @@ export class KanjiCanvasRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // 穂先の墨色アクセント
     ctx.fillStyle = SUMI;
     ctx.beginPath();
     ctx.moveTo(cx - 5, cy - 19 + wy);
@@ -484,18 +614,15 @@ export class KanjiCanvasRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // 竹色の筆ボディ
     ctx.fillStyle = '#d9b98b';
     ctx.beginPath();
     ctx.roundRect(cx - 12, cy - 10 + wy, 24, 24, 7);
     ctx.fill();
     ctx.stroke();
 
-    // 朱色の帯ライン
     ctx.fillStyle = SHU;
     ctx.fillRect(cx - 11, cy - 10 + wy, 22, 4);
 
-    // つぶらな目
     const ex = state.player.facing === 'LEFT' ? -3.5 : state.player.facing === 'RIGHT' ? 3.5 : 0;
     const ey = state.player.facing === 'UP' ? -2 : state.player.facing === 'DOWN' ? 2 : 0;
     ctx.fillStyle = SUMI;
@@ -504,7 +631,6 @@ export class KanjiCanvasRenderer {
     ctx.arc(cx + 4.5 + ex, cy + 2 + ey + wy, 2.4, 0, Math.PI * 2);
     ctx.fill();
 
-    // ほっぺ
     ctx.fillStyle = 'rgba(201, 58, 43, 0.35)';
     ctx.beginPath();
     ctx.arc(cx - 8 + ex, cy + 5 + ey + wy, 2.2, 0, Math.PI * 2);

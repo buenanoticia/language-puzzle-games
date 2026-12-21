@@ -25,20 +25,27 @@ const ORTHO_DIRS: Direction[] = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
 
 export class KanjiGameEngine {
   private state: GridState;
+  private currentDef: StageDefinition;
   private undoStack: GridState[] = [];
   private effects: VisualEffect[] = [];
   private globalDiscovered = new Set<string>();
+  private nextSplitId = 1;
 
-  constructor(stageId = 1) {
-    this.state = this.createInitialState(stageId);
+  constructor(stageOrDef: number | StageDefinition = 1) {
+    if (typeof stageOrDef === 'number') {
+      this.currentDef = STAGES.find((s) => s.id === stageOrDef) ?? STAGES[0];
+    } else {
+      this.currentDef = structuredClone(stageOrDef);
+    }
+    this.state = this.createInitialState(this.currentDef);
   }
 
   public getState(): GridState {
     return this.state;
   }
 
-  public getStageDefinition(stageId = this.state.stageId): StageDefinition {
-    return STAGES.find((s) => s.id === stageId) ?? STAGES[0];
+  public getStageDefinition(): StageDefinition {
+    return this.currentDef;
   }
 
   public getDiscoveredKanji(): string[] {
@@ -56,13 +63,20 @@ export class KanjiGameEngine {
   }
 
   public loadStage(stageId: number): void {
+    const def = STAGES.find((s) => s.id === stageId) ?? STAGES[0];
+    this.loadCustomStage(def);
+  }
+
+  public loadCustomStage(def: StageDefinition): void {
+    this.currentDef = structuredClone(def);
     this.undoStack = [];
     this.effects = [];
-    this.state = this.createInitialState(stageId);
+    this.nextSplitId = 1;
+    this.state = this.createInitialState(this.currentDef);
   }
 
   public reset(): void {
-    this.loadStage(this.state.stageId);
+    this.loadCustomStage(this.currentDef);
   }
 
   public undo(): boolean {
@@ -73,6 +87,19 @@ export class KanjiGameEngine {
     return true;
   }
 
+  /**
+   * BFSソルバー向け：現在のGridStateを軽量複製＆復元
+   */
+  public exportState(): GridState {
+    return structuredClone(this.state);
+  }
+
+  public importState(snapshot: GridState): void {
+    this.state = structuredClone(snapshot);
+    this.undoStack = [];
+    this.effects = [];
+  }
+
   private saveUndoSnapshot(): void {
     this.undoStack.push(structuredClone(this.state));
     if (this.undoStack.length > 500) {
@@ -80,8 +107,7 @@ export class KanjiGameEngine {
     }
   }
 
-  private createInitialState(stageId: number): GridState {
-    const def = this.getStageDefinition(stageId);
+  private createInitialState(def: StageDefinition): GridState {
     const height = def.layout.length;
     const width = def.layout[0].length;
     const tiles = def.layout.map((row) =>
@@ -105,6 +131,8 @@ export class KanjiGameEngine {
       isDarkBase: Boolean(def.isDark),
       isLit: !def.isDark,
       toxicDiluted: false,
+      quicksandSolid: false,
+      chasmBridged: false,
       player: {
         x: def.playerStart.x,
         y: def.playerStart.y,
@@ -129,7 +157,6 @@ export class KanjiGameEngine {
   }
 
   private entityAt(state: GridState, x: number, y: number): KanjiEntity | undefined {
-    // 通行不可エンティティを優先して返す
     const list = state.entities.filter((e) => e.x === x && e.y === y);
     const solid = list.find((e) => !getKanjiInfo(e.char).passable);
     return solid ?? list[0];
@@ -142,10 +169,13 @@ export class KanjiGameEngine {
       t === 'SOLID_WALL' ||
       t === 'FLAME_WALL' ||
       t === 'OLD_WALL' ||
-      t === 'CHASM'
+      t === 'VINE_WALL' ||
+      t === 'FAKE_WALL'
     ) {
       return false;
     }
+    if (t === 'CHASM' && !state.chasmBridged) return false;
+    if (t === 'QUICKSAND' && !state.quicksandSolid) return false;
     if (t === 'TOXIC' && !state.toxicDiluted) return false;
     if (t === 'GATE' && !state.gatesOpen) return false;
     return true;
@@ -154,9 +184,18 @@ export class KanjiGameEngine {
   private isTilePassableForPlayer(state: GridState, x: number, y: number): boolean {
     if (!this.inBounds(state, x, y)) return false;
     const t = state.tiles[y][x];
-    if (t === 'SOLID_WALL' || t === 'FLAME_WALL' || t === 'OLD_WALL') return false;
+    if (
+      t === 'SOLID_WALL' ||
+      t === 'FLAME_WALL' ||
+      t === 'OLD_WALL' ||
+      t === 'VINE_WALL' ||
+      t === 'FAKE_WALL'
+    ) {
+      return false;
+    }
     if (t === 'TOXIC' && !state.toxicDiluted) return false;
-    if (t === 'CHASM' && !state.player.isHermit) return false;
+    if (t === 'QUICKSAND' && !state.quicksandSolid) return false;
+    if (t === 'CHASM' && !state.player.isHermit && !state.chasmBridged) return false;
     if (t === 'GATE' && !state.gatesOpen) return false;
     return true;
   }
@@ -169,9 +208,6 @@ export class KanjiGameEngine {
     return getKanjiInfo(ent.char).pushable;
   }
 
-  /**
-   * プレイヤーの移動（＋押し＋挟み込み合体＋連動ユニット「男」移動）
-   */
   public move(dir: Direction): boolean {
     if (this.state.won) return false;
 
@@ -194,7 +230,6 @@ export class KanjiGameEngine {
 
     if (targetEnt && !getKanjiInfo(targetEnt.char).passable) {
       if (!this.isPushableByPlayer(targetEnt)) {
-        // 押せない場合でも、連動ユニット「男」がいるなら男だけ動かせるように試す！
         const hasStrong = this.state.entities.some((e) => e.role === 'STRONG_UNIT');
         if (hasStrong) {
           this.saveUndoSnapshot();
@@ -213,13 +248,11 @@ export class KanjiGameEngine {
         return false;
       }
 
-      // 押し先のチェック
       const px = nx + dx;
       const py = ny + dy;
       const behindEnt = this.entityAt(this.state, px, py);
 
       if (behindEnt && !getKanjiInfo(behindEnt.char).passable) {
-        // 押し先に別の漢字がある -> 合体判定！
         const firstChar = dir === 'RIGHT' || dir === 'DOWN' ? targetEnt.char : behindEnt.char;
         const secondChar = dir === 'RIGHT' || dir === 'DOWN' ? behindEnt.char : targetEnt.char;
         const recipe = findMergeRecipe(firstChar, secondChar, axis);
@@ -254,9 +287,7 @@ export class KanjiGameEngine {
         return false;
       }
     } else {
-      // 通常移動
       if (!this.isTilePassableForPlayer(this.state, nx, ny)) {
-        // 連動ユニット「男」がいるなら男だけ試す
         const hasStrong = this.state.entities.some((e) => e.role === 'STRONG_UNIT');
         if (hasStrong) {
           this.saveUndoSnapshot();
@@ -283,7 +314,6 @@ export class KanjiGameEngine {
     }
 
     if (moved) {
-      // 連動ユニット「男」も同方向へ1マス移動（ただし今合体したばかりのターンは除く）
       if (sound !== 'MERGE') {
         this.moveStrongUnits(dir);
       }
@@ -298,13 +328,11 @@ export class KanjiGameEngine {
     const formula = `${movingEnt.char}＋${targetEnt.char}`;
     const info = getKanjiInfo(resultChar);
 
-    // 合体先は targetEnt の座標に誕生する
     targetEnt.char = resultChar;
     targetEnt.isHard = false;
     targetEnt.isHeavyIron = false;
     targetEnt.role = resultChar === '男' ? 'STRONG_UNIT' : undefined;
 
-    // movingEnt は消滅
     this.state.entities = this.state.entities.filter((e) => e.id !== movingEnt.id);
 
     this.globalDiscovered.add(resultChar);
@@ -331,7 +359,6 @@ export class KanjiGameEngine {
 
       const blocker = this.entityAt(this.state, nx, ny);
       if (blocker && !getKanjiInfo(blocker.char).passable) {
-        // 男は重い「鉄の岩」でも押せる！
         const px = nx + dx;
         const py = ny + dy;
         if (
@@ -355,9 +382,6 @@ export class KanjiGameEngine {
     return anyMoved;
   }
 
-  /**
-   * 隣接する合成漢字の分解オプション一覧を取得（空間チェック付き）
-   */
   public getAvailableSplits(): SplitOption[] {
     if (this.state.won) return [];
     const px = this.state.player.x;
@@ -380,7 +404,6 @@ export class KanjiGameEngine {
       const recipe = findSplitRecipe(ent.char);
       if (!recipe) continue;
 
-      // 分解先の空きマス候補を探す（layoutに応じた優先方向）
       const preferredOffsets: Array<{ ax: number; ay: number; bx: number; by: number }> =
         recipe.layout === 'HORIZONTAL'
           ? [
@@ -449,7 +472,7 @@ export class KanjiGameEngine {
     ent.role = undefined;
 
     this.state.entities.push({
-      id: `k_split_${Date.now()}_${Math.random()}`,
+      id: `k_split_${this.nextSplitId++}`,
       char: opt.partB,
       x: opt.targetPosB.x,
       y: opt.targetPosB.y,
@@ -472,72 +495,140 @@ export class KanjiGameEngine {
   }
 
   private evaluateWorld(state: GridState, emitEffects: boolean): void {
-    // 1. 「明」があるか（暗闇ステージの照明）
-    const hasLight = state.entities.some((e) => e.char === '明');
+    // 1. 「明」または「焚」で暗闇を照らす
+    const lightEnt = state.entities.find((e) => e.char === '明' || e.char === '焚');
     const wasLit = state.isLit;
-    state.isLit = !state.isDarkBase || hasLight;
-    if (emitEffects && !wasLit && state.isLit) {
-      const lightEnt = state.entities.find((e) => e.char === '明')!;
+    state.isLit = !state.isDarkBase || Boolean(lightEnt);
+    if (emitEffects && !wasLit && state.isLit && lightEnt) {
       this.pushEffect(lightEnt.x, lightEnt.y, '夜明け！☀', '#d97706');
     }
 
-    // 2. 「淡」があるか（毒沼を薄める）
-    const hasDilute = state.entities.some((e) => e.char === '淡');
-    if (hasDilute && !state.toxicDiluted) {
+    // 2. 「淡」で毒沼を薄める
+    const diluteEnt = state.entities.find((e) => e.char === '淡');
+    if (diluteEnt && !state.toxicDiluted) {
       state.toxicDiluted = true;
       if (emitEffects) {
-        const ent = state.entities.find((e) => e.char === '淡')!;
-        this.pushEffect(ent.x, ent.y, '毒沼が薄まった！', '#0d9488');
+        this.pushEffect(diluteEnt.x, diluteEnt.y, '毒沼が薄まった！', '#0d9488');
       }
     }
 
-    // 3. 「泉」があると燃える炎の壁（FLAME_WALL）をすべて消火！
-    const springEnt = state.entities.find((e) => e.char === '泉');
-    if (springEnt) {
-      let extinguished = false;
+    // 3. 「固」でぬかるみ（流砂）を固める
+    const solidEnt = state.entities.find((e) => e.char === '固');
+    if (solidEnt && !state.quicksandSolid) {
+      state.quicksandSolid = true;
+      if (emitEffects) {
+        this.pushEffect(solidEnt.x, solidEnt.y, '足場が固まった！', '#b45309');
+      }
+    }
+
+    // 4. 「森」で深い谷にツタ橋が架かる
+    const forestEnt = state.entities.find((e) => e.char === '森');
+    if (forestEnt && !state.chasmBridged) {
+      state.chasmBridged = true;
+      if (emitEffects) {
+        this.pushEffect(forestEnt.x, forestEnt.y, '森のツタ橋！🌿', '#15803d');
+      }
+    }
+
+    // 5. 「泉」で炎の壁をすべて消火
+    if (state.entities.some((e) => e.char === '泉')) {
       for (let y = 0; y < state.height; y++) {
         for (let x = 0; x < state.width; x++) {
           if (state.tiles[y][x] === 'FLAME_WALL') {
             state.tiles[y][x] = 'FLOOR';
-            extinguished = true;
             if (emitEffects) {
+              state.lastSound = 'EFFECT';
               this.pushEffect(x, y, '消火！💧', '#0284c7');
             }
           }
         }
       }
-      if (extinguished && emitEffects) {
-        state.lastSound = 'EFFECT';
-      }
     }
 
-    // 4. 「古」が隣接する OLD_WALL（古い石垣）を風化崩壊！
-    for (const ent of state.entities) {
-      if (ent.char !== '古') continue;
-      for (const d of ORTHO_DIRS) {
-        const nx = ent.x + DIR_DELTA[d].dx;
-        const ny = ent.y + DIR_DELTA[d].dy;
-        if (this.inBounds(state, nx, ny) && state.tiles[ny][nx] === 'OLD_WALL') {
-          state.tiles[ny][nx] = 'FLOOR';
-          if (emitEffects) {
-            state.lastSound = 'EFFECT';
-            this.pushEffect(nx, ny, '風化崩壊！', '#78716c');
+    // 6. 「枯」または「焚」でイバラ壁（VINE_WALL）を除去
+    if (state.entities.some((e) => e.char === '枯' || e.char === '焚')) {
+      for (let y = 0; y < state.height; y++) {
+        for (let x = 0; x < state.width; x++) {
+          if (state.tiles[y][x] === 'VINE_WALL') {
+            state.tiles[y][x] = 'FLOOR';
+            if (emitEffects) {
+              state.lastSound = 'EFFECT';
+              this.pushEffect(x, y, 'イバラ消滅！', '#65a30d');
+            }
           }
         }
       }
     }
 
-    // 5. 「仙」が誕生するとプレイヤーが浮遊能力（isHermit）を獲得！
-    const hasHermit = state.entities.some((e) => e.char === '仙');
-    if (hasHermit && !state.player.isHermit) {
-      state.player.isHermit = true;
-      if (emitEffects) {
-        const ent = state.entities.find((e) => e.char === '仙')!;
-        this.pushEffect(ent.x, ent.y, '仙人の術！☁', '#7c3aed');
+    // 7. 「聞」または「信」で偽物の壁（FAKE_WALL）を見破って消滅
+    if (state.entities.some((e) => e.char === '聞' || e.char === '信')) {
+      for (let y = 0; y < state.height; y++) {
+        for (let x = 0; x < state.width; x++) {
+          if (state.tiles[y][x] === 'FAKE_WALL') {
+            state.tiles[y][x] = 'FLOOR';
+            if (emitEffects) {
+              state.lastSound = 'EFFECT';
+              this.pushEffect(x, y, '見破った！✨', '#4338ca');
+            }
+          }
+        }
       }
     }
 
-    // 6. スイッチ判定
+    // 8. 「雷」でステージ上の「鉄の岩」をすべて砕く！
+    if (state.entities.some((e) => e.char === '雷')) {
+      const hadIron = state.entities.some((e) => e.isHeavyIron);
+      if (hadIron) {
+        if (emitEffects) {
+          for (const iron of state.entities.filter((e) => e.isHeavyIron)) {
+            this.pushEffect(iron.x, iron.y, '落雷粉砕！⚡', '#ca8a04');
+          }
+          state.lastSound = 'EFFECT';
+        }
+        state.entities = state.entities.filter((e) => !e.isHeavyIron);
+      }
+    }
+
+    // 9. 「古」が隣接する OLD_WALL を風化崩壊、「破」が隣接する OLD_WALL / VINE_WALL / 鉄の岩を破壊
+    for (const ent of state.entities) {
+      if (ent.char !== '古' && ent.char !== '破') continue;
+      for (const d of ORTHO_DIRS) {
+        const nx = ent.x + DIR_DELTA[d].dx;
+        const ny = ent.y + DIR_DELTA[d].dy;
+        if (!this.inBounds(state, nx, ny)) continue;
+        if (state.tiles[ny][nx] === 'OLD_WALL') {
+          state.tiles[ny][nx] = 'FLOOR';
+          if (emitEffects) {
+            state.lastSound = 'EFFECT';
+            this.pushEffect(nx, ny, ent.char === '破' ? '粉砕！' : '風化崩壊！', '#78716c');
+          }
+        }
+        if (ent.char === '破') {
+          if (state.tiles[ny][nx] === 'VINE_WALL') {
+            state.tiles[ny][nx] = 'FLOOR';
+          }
+          const iron = state.entities.find((e) => e.x === nx && e.y === ny && e.isHeavyIron);
+          if (iron) {
+            state.entities = state.entities.filter((e) => e.id !== iron.id);
+            if (emitEffects) {
+              state.lastSound = 'EFFECT';
+              this.pushEffect(nx, ny, '鉄岩粉砕！', '#dc2626');
+            }
+          }
+        }
+      }
+    }
+
+    // 10. 「仙」で浮遊能力獲得
+    const hermitEnt = state.entities.find((e) => e.char === '仙');
+    if (hermitEnt && !state.player.isHermit) {
+      state.player.isHermit = true;
+      if (emitEffects) {
+        this.pushEffect(hermitEnt.x, hermitEnt.y, '仙人の術！☁', '#7c3aed');
+      }
+    }
+
+    // 11. スイッチ判定（「音」があると離れたスイッチ1個分の役割は持たず、純粋にスイッチ＋「音」が全封開放になるのも面白い！）
     let switchesOk = true;
     for (let y = 0; y < state.height; y++) {
       for (let x = 0; x < state.width; x++) {
@@ -550,10 +641,15 @@ export class KanjiGameEngine {
         }
       }
     }
-    state.gatesOpen = switchesOk;
+    const hasSoundUnlock = state.entities.some((e) => e.char === '音');
+    state.gatesOpen = switchesOk || hasSoundUnlock;
 
-    // 7. ゴール判定
-    if (state.tiles[state.player.y][state.player.x] === 'GOAL') {
+    // 12. ゴール判定（GOALタイル、または自力合成した「完」の上に乗ったらクリア！）
+    const onGoalTile = state.tiles[state.player.y][state.player.x] === 'GOAL';
+    const onKanEntity = state.entities.some(
+      (e) => e.char === '完' && e.x === state.player.x && e.y === state.player.y
+    );
+    if (onGoalTile || onKanEntity) {
       state.won = true;
       state.lastSound = 'WIN';
       if (emitEffects) {
