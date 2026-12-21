@@ -1057,6 +1057,494 @@ export class CanvasRenderer {
         break;
       }
 
+      case 'HALL': {
+        ctx.fillStyle = '#a7f3d0';
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 2, 16, Math.PI, 0);
+        ctx.lineTo(cx + 16, cy + 14);
+        ctx.lineTo(cx - 16, cy + 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(cx, cy + 5, 9, Math.PI, 0);
+        ctx.lineTo(cx + 9, cy + 14);
+        ctx.lineTo(cx - 9, cy + 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        break;
+      }
+
+      case 'BELL': {
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 15, cy + 11 + wy);
+        ctx.quadraticCurveTo(cx - 12, cy - 13 + wy, cx, cy - 15 + wy);
+        ctx.quadraticCurveTo(cx + 12, cy - 13 + wy, cx + 15, cy + 11 + wy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath();
+        ctx.arc(cx, cy + 13 + wy, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ea580c';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('♪', cx + 15, cy - 10 + (frame % 2) * -2);
+        break;
+      }
+
+      case 'ALL': {
+        ctx.fillStyle = '#cbd5e1';
+        this.drawWobblyRect(cx - 16, cy - 14, 32, 28, seed, frame, 1.0);
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.3;
+        ctx.stroke();
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.arc(cx - 6, cy - 4, 3, 0, Math.PI * 2);
+        ctx.arc(cx + 6, cy - 4, 3, 0, Math.PI * 2);
+        ctx.arc(cx, cy + 6, 3, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+
+      case 'WINE': {
+        ctx.fillStyle = '#be123c';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + wy, 15, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#fda4af';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 13, cy - 4 + wy);
+        ctx.lineTo(cx + 13, cy - 4 + wy);
+        ctx.moveTo(cx - 13, cy + 4 + wy);
+        ctx.lineTo(cx + 13, cy + 4 + wy);
+        ctx.stroke();
+        break;
+      }
+
+      case 'WIND': {
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 3;
+        for (let i = -1; i <= 1; i++) {
+          const yOff = cy + i * 8 + wy;
+          ctx.beginPath();
+          ctx.moveTo(cx - 18, yOff);
+          ctx.quadraticCurveTo(cx, yOff - 5, cx + 14 + (frame % 2) * 3, yOff);
+          ctx.stroke();
+        }
+        break;
+      }
+
+      case 'FINE': {
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#ea580c';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+          const a = (Math.PI / 4) * i + frame * 0.15;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14);
+          ctx.lineTo(cx + Math.cos(a) * 19, cy + Math.sin(a) * 19);
+          ctx.stroke();
+        }
+        break;
+      }
+
+      case 'GOOD': {
+        ctx.fillStyle = '#86efac';
+        ctx.strokeStyle = '#15803d';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#14532d';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 1, 7, 0.2 * Math.PI, 0.8 * Math.PI);
+        ctx.stroke();
+        ctx.fillStyle = '#14532d';
+        ctx.beginPath();
+        ctx.arc(cx - 5, cy - 3, 2, 0, Math.PI * 2);
+        ctx.arc(cx + 5, cy - 3, 2, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+
+      case 'BEAR': {
+        ctx.fillStyle = ent.satisfied ? '#86efac' : '#b45309';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        // 丸い耳
+        ctx.beginPath();
+        ctx.arc(cx - 11, cy - 10, 6, 0, Math.PI * 2);
+        ctx.arc(cx + 11, cy - 10, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // 顔
+        ctx.beginPath();
+        ctx.arc(cx + wx, cy + 2 + wy, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // 鼻まわり
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.ellipse(cx + wx, cy + 6 + wy, 6.5, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = INK;
+        if (ent.satisfied) {
+          ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('^ ^', cx, cy + 1);
+        } else {
+          ctx.beginPath();
+          ctx.arc(cx - 5, cy - 1, 2.2, 0, Math.PI * 2);
+          ctx.arc(cx + 5, cy - 1, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+
+      case 'PEAR': {
+        ctx.fillStyle = '#bef264';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 5 + wy, 11, 0, Math.PI * 2);
+        ctx.arc(cx, cy - 5 + wy, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.ellipse(cx + 6, cy - 13 + wy, 6, 3, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        break;
+      }
+
+      case 'GEAR': {
+        ctx.fillStyle = '#94a3b8';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let i = 0; i < 16; i++) {
+          const r = i % 2 === 0 ? 16 : 11;
+          const a = (Math.PI / 8) * i + frame * 0.12;
+          const gx = cx + Math.cos(a) * r;
+          const gy = cy + Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(gx, gy);
+          else ctx.lineTo(gx, gy);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = PAPER_BG;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        break;
+      }
+
+      case 'FEAR': {
+        ctx.fillStyle = '#e9d5ff';
+        ctx.strokeStyle = '#7e22ce';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx + wx, cy - 2 + wy, 12, Math.PI, 0);
+        ctx.lineTo(cx + 12 + wx, cy + 12 + wy);
+        ctx.lineTo(cx + 4 + wx, cy + 8 + wy);
+        ctx.lineTo(cx - 4 + wx, cy + 12 + wy);
+        ctx.lineTo(cx - 12 + wx, cy + 8 + wy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#581c87';
+        ctx.beginPath();
+        ctx.arc(cx - 4 + wx, cy - 2 + wy, 2, 0, Math.PI * 2);
+        ctx.arc(cx + 4 + wx, cy - 2 + wy, 2, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+
+      case 'COAL': {
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.moveTo(cx - 16, cy + 9);
+        ctx.lineTo(cx - 12, cy - 10);
+        ctx.lineTo(cx + 4, cy - 14);
+        ctx.lineTo(cx + 17, cy - 4);
+        ctx.lineTo(cx + 13, cy + 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#64748b';
+        ctx.beginPath();
+        ctx.arc(cx - 4, cy - 4, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+
+      case 'GOAL': {
+        // 黄金の王冠＋キラキラ星！
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(cx - 17, cy + 11 + wy);
+        ctx.lineTo(cx - 19, cy - 8 + wy);
+        ctx.lineTo(cx - 8, cy + 1 + wy);
+        ctx.lineTo(cx, cy - 14 + wy);
+        ctx.lineTo(cx + 8, cy + 1 + wy);
+        ctx.lineTo(cx + 19, cy - 8 + wy);
+        ctx.lineTo(cx + 17, cy + 11 + wy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(cx, cy + 4 + wy, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f59e0b';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(frame % 2 === 0 ? '★' : '✦', cx + 16, cy - 13);
+        break;
+      }
+
+      case 'HEART': {
+        ctx.fillStyle = '#fb7185';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + 13 + wy);
+        ctx.bezierCurveTo(cx - 22, cy - 2 + wy, cx - 15, cy - 18 + wy, cx, cy - 7 + wy);
+        ctx.bezierCurveTo(cx + 15, cy - 18 + wy, cx + 22, cy - 2 + wy, cx, cy + 13 + wy);
+        ctx.fill();
+        ctx.stroke();
+        break;
+      }
+
+      case 'HEAT': {
+        ctx.fillStyle = '#fb923c';
+        ctx.strokeStyle = '#c2410c';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 2, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#ea580c';
+        ctx.lineWidth = 2.4;
+        for (let i = -1; i <= 1; i++) {
+          ctx.beginPath();
+          ctx.moveTo(cx + i * 8, cy - 10);
+          ctx.quadraticCurveTo(cx + i * 8 + (frame - 1) * 3, cy - 15, cx + i * 8, cy - 20);
+          ctx.stroke();
+        }
+        break;
+      }
+
+      case 'HAT': {
+        ctx.fillStyle = '#a78bfa';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 8 + wy, 19, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.roundRect(cx - 11, cy - 12 + wy, 22, 19, [6, 6, 0, 0]);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(cx - 11, cy + 1 + wy, 22, 4);
+        break;
+      }
+
+      case 'KEY': {
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.arc(cx - 9, cy + wy, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = PAPER_BG;
+        ctx.beginPath();
+        ctx.arc(cx - 9, cy + wy, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 1, cy + wy);
+        ctx.lineTo(cx + 17, cy + wy);
+        ctx.moveTo(cx + 10, cy + wy);
+        ctx.lineTo(cx + 10, cy + 7 + wy);
+        ctx.moveTo(cx + 15, cy + wy);
+        ctx.lineTo(cx + 15, cy + 7 + wy);
+        ctx.stroke();
+        break;
+      }
+
+      case 'KEG': {
+        ctx.fillStyle = '#ef4444';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.roundRect(cx - 14, cy - 11 + wy, 28, 24, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 12px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('TNT', cx, cy + 2 + wy);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 11 + wy);
+        ctx.quadraticCurveTo(cx + 5, cy - 18 + wy, cx + 10, cy - 16 + wy);
+        ctx.stroke();
+        break;
+      }
+
+      case 'BLOCK': {
+        ctx.fillStyle = '#64748b';
+        this.drawWobblyRect(cx - 19, cy - 15, 38, 30, seed, frame, 0.8);
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+        ctx.fillStyle = '#cbd5e1';
+        for (const [rx, ry] of [[-12, -8], [12, -8], [-12, 8], [12, 8]]) {
+          ctx.beginPath();
+          ctx.arc(cx + rx, cy + ry, 2.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+
+      case 'ROPE': {
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + wy, 14, 10, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        break;
+      }
+
+      case 'STONE': {
+        ctx.fillStyle = '#78716c';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 2, 19, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#a8a29e';
+        ctx.beginPath();
+        ctx.ellipse(cx - 5, cy - 3, 6, 3.5, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+
+      case 'TONE': {
+        ctx.fillStyle = '#f472b6';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx - 6, cy + 8 + wy, 5.5, 0, Math.PI * 2);
+        ctx.arc(cx + 8, cy + 5 + wy, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - 1, cy + 8 + wy);
+        ctx.lineTo(cx - 1, cy - 11 + wy);
+        ctx.lineTo(cx + 13, cy - 14 + wy);
+        ctx.lineTo(cx + 13, cy + 5 + wy);
+        ctx.stroke();
+        break;
+      }
+
+      case 'SPARK': {
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#ea580c';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let i = 0; i < 12; i++) {
+          const r = i % 2 === 0 ? 17 : 7;
+          const a = (Math.PI / 6) * i + frame * 0.25;
+          const sx = cx + Math.cos(a) * r;
+          const sy = cy + Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        break;
+      }
+
+      case 'PARK': {
+        ctx.fillStyle = '#86efac';
+        ctx.strokeStyle = '#15803d';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx - 6, cy - 4, 10, 0, Math.PI * 2);
+        ctx.arc(cx + 6, cy - 2, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 6, cy + 5);
+        ctx.lineTo(cx - 6, cy + 14);
+        ctx.moveTo(cx + 6, cy + 6);
+        ctx.lineTo(cx + 6, cy + 14);
+        ctx.stroke();
+        break;
+      }
+
+      case 'RICE': {
+        ctx.fillStyle = '#fef3c7';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.roundRect(cx - 14, cy - 11 + wy, 28, 24, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 12, cy - 5 + wy);
+        ctx.lineTo(cx + 12, cy - 5 + wy);
+        ctx.stroke();
+        break;
+      }
+
       default: {
         ctx.fillStyle = color;
         this.drawWobblyRect(cx - 15, cy - 13, 30, 26, seed, frame, 1.1);

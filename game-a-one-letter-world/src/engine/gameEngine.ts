@@ -27,19 +27,27 @@ const ORTHO_DIRS: Direction[] = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
 
 export class GameEngine {
   private state: GridState;
+  private currentDef: StageDefinition;
   private undoStack: GridState[] = [];
   private effects: VisualEffect[] = [];
+  private nextDropId = 1;
+  public solverMode = false;
 
-  constructor(stageId = 1) {
-    this.state = this.createInitialState(stageId);
+  constructor(stageOrDef: number | StageDefinition = 1) {
+    if (typeof stageOrDef === 'number') {
+      this.currentDef = STAGES.find((s) => s.id === stageOrDef) ?? STAGES[0];
+    } else {
+      this.currentDef = structuredClone(stageOrDef);
+    }
+    this.state = this.createInitialState(this.currentDef);
   }
 
   public getState(): GridState {
     return this.state;
   }
 
-  public getStageDefinition(stageId = this.state.stageId): StageDefinition {
-    return STAGES.find((s) => s.id === stageId) ?? STAGES[0];
+  public getStageDefinition(): StageDefinition {
+    return this.currentDef;
   }
 
   public getEffects(): VisualEffect[] {
@@ -49,17 +57,25 @@ export class GameEngine {
   }
 
   private pushEffect(effect: Omit<VisualEffect, 'createdAt'>): void {
+    if (this.solverMode) return;
     this.effects.push({ ...effect, createdAt: Date.now() });
   }
 
   public loadStage(stageId: number): void {
+    const def = STAGES.find((s) => s.id === stageId) ?? STAGES[0];
+    this.loadCustomStage(def);
+  }
+
+  public loadCustomStage(def: StageDefinition): void {
+    this.currentDef = structuredClone(def);
     this.undoStack = [];
     this.effects = [];
-    this.state = this.createInitialState(stageId);
+    this.nextDropId = 1;
+    this.state = this.createInitialState(this.currentDef);
   }
 
   public reset(): void {
-    this.loadStage(this.state.stageId);
+    this.loadCustomStage(this.currentDef);
   }
 
   public undo(): boolean {
@@ -70,15 +86,56 @@ export class GameEngine {
     return true;
   }
 
+  public exportState(): GridState {
+    const s = this.state;
+    return {
+      stageId: s.stageId,
+      width: s.width,
+      height: s.height,
+      tiles: s.tiles.map((row) => row.slice()),
+      player: { ...s.player },
+      held: s.held ? { ...s.held } : null,
+      entities: s.entities.map((e) => ({ ...e })),
+      letters: s.letters.map((l) => ({ ...l })),
+      moves: s.moves,
+      won: s.won,
+      gatesOpen: s.gatesOpen,
+      powerLit: s.powerLit,
+      wordLog: [],
+      lastSound: 'NONE',
+    };
+  }
+
+  public importState(snapshot: GridState): void {
+    this.state = {
+      stageId: snapshot.stageId,
+      width: snapshot.width,
+      height: snapshot.height,
+      tiles: snapshot.tiles.map((row) => row.slice()),
+      player: { ...snapshot.player },
+      held: snapshot.held ? { ...snapshot.held } : null,
+      entities: snapshot.entities.map((e) => ({ ...e })),
+      letters: snapshot.letters.map((l) => ({ ...l })),
+      moves: snapshot.moves,
+      won: snapshot.won,
+      gatesOpen: snapshot.gatesOpen,
+      powerLit: snapshot.powerLit,
+      wordLog: [],
+      lastSound: 'NONE',
+    };
+    this.undoStack = [];
+    this.effects = [];
+  }
+
   private saveUndoSnapshot(): void {
+    if (this.solverMode) return;
     this.undoStack.push(structuredClone(this.state));
     if (this.undoStack.length > 500) {
       this.undoStack.shift();
     }
   }
 
-  private createInitialState(stageId: number): GridState {
-    const def = this.getStageDefinition(stageId);
+  private createInitialState(def: StageDefinition): GridState {
     const height = def.layout.length;
     const width = def.layout[0].length;
     const tiles = def.layout.map((row) =>
@@ -122,7 +179,9 @@ export class GameEngine {
   }
 
   private entityAt(state: GridState, x: number, y: number): WordEntity | undefined {
-    return state.entities.find((e) => e.x === x && e.y === y);
+    const list = state.entities.filter((e) => e.x === x && e.y === y);
+    const solid = list.find((e) => hasTag(e.word, 'SOLID') || hasTag(e.word, 'PUSH') || hasTag(e.word, 'GOAL'));
+    return solid ?? list[0];
   }
 
   private isTilePassableForEntity(
@@ -152,10 +211,8 @@ export class GameEngine {
     if (tile === 'GATE' && !state.gatesOpen) return false;
     if (tile === 'BLIZZARD' && !state.player.wearingCoat) return false;
     if (tile === 'WATER') {
-      // 水面にBOATが浮かんでいれば乗れる
       const ent = this.entityAt(state, x, y);
       if (ent && hasTag(ent.word, 'FLOAT')) return true;
-      // いま自分がBOATに乗っていれば水の上をそのまま移動可能
       const riding = this.entityAt(state, state.player.x, state.player.y);
       if (riding && hasTag(riding.word, 'FLOAT') && !ent) return true;
       return false;
@@ -163,9 +220,6 @@ export class GameEngine {
     return true;
   }
 
-  /**
-   * プレイヤーの移動入力
-   */
   public move(dir: Direction): boolean {
     if (this.state.won) return false;
 
@@ -186,7 +240,7 @@ export class GameEngine {
     );
     const isRidingBoat = ridingBoat && hasTag(ridingBoat.word, 'FLOAT');
 
-    // 1. 移動先が水面で、現在BOATに乗っている場合 -> BOATごと水上を移動！
+    // 1. BOATに乗ったまま水上移動
     if (
       isRidingBoat &&
       this.state.tiles[ny][nx] === 'WATER' &&
@@ -208,7 +262,6 @@ export class GameEngine {
 
     // 2. 移動先にオブジェクトがある場合
     if (targetEntity) {
-      // ゴールなら乗ってクリア
       if (hasTag(targetEntity.word, 'GOAL')) {
         this.saveUndoSnapshot();
         this.state.player.facing = dir;
@@ -219,7 +272,6 @@ export class GameEngine {
         return true;
       }
 
-      // COATなら自動で着て進む！
       if (hasTag(targetEntity.word, 'WEARABLE')) {
         this.saveUndoSnapshot();
         this.state.player.facing = dir;
@@ -234,7 +286,6 @@ export class GameEngine {
         return true;
       }
 
-      // 水上のBOATなら乗る！
       if (
         hasTag(targetEntity.word, 'FLOAT') &&
         this.state.tiles[ny][nx] === 'WATER'
@@ -249,17 +300,36 @@ export class GameEngine {
         return true;
       }
 
-      // 押せるオブジェクト（PUSH）
       if (hasTag(targetEntity.word, 'PUSH')) {
         const px = nx + dx;
         const py = ny + dy;
         const blocker = this.entityAt(this.state, px, py);
+
+        // KEY を LOCK に押し当てると両方消えて開錠！
+        if (
+          hasTag(targetEntity.word, 'KEY_ITEM') &&
+          blocker &&
+          hasTag(blocker.word, 'LOCKED')
+        ) {
+          this.saveUndoSnapshot();
+          this.state.player.facing = dir;
+          this.state.entities = this.state.entities.filter(
+            (e) => e.id !== targetEntity.id && e.id !== blocker.id
+          );
+          this.state.player.x = nx;
+          this.state.player.y = ny;
+          this.state.moves += 1;
+          this.state.lastSound = 'TRANSFORM';
+          this.pushEffect({ kind: 'VANISH', x: px, y: py, text: 'UNLOCKED! 🔑', color: '#eab308' });
+          this.afterPlayerStep();
+          return true;
+        }
+
         if (!blocker && this.isTilePassableForEntity(this.state, px, py, targetEntity)) {
           this.saveUndoSnapshot();
           this.state.player.facing = dir;
 
           if (hasTag(targetEntity.word, 'ROLL')) {
-            // BALLはぶつかるまで一気に転がる！
             let rx = px;
             let ry = py;
             while (true) {
@@ -269,7 +339,6 @@ export class GameEngine {
                 !this.entityAt(this.state, nextX, nextY) &&
                 this.isTilePassableForEntity(this.state, nextX, nextY, targetEntity)
               ) {
-                // スイッチを踏んだらピタッと止まると遊びやすい！
                 if (this.state.tiles[ry][rx] === 'SWITCH') {
                   break;
                 }
@@ -295,7 +364,6 @@ export class GameEngine {
         }
       }
 
-      // 通行不可オブジェクト（WIREやFOODなどSOLIDでないものは上を歩ける）
       if (hasTag(targetEntity.word, 'SOLID')) {
         this.state.player.facing = dir;
         this.state.lastSound = 'BLOCKED';
@@ -321,7 +389,6 @@ export class GameEngine {
   }
 
   private afterPlayerStep(): void {
-    // 手元が空なら、足元の文字タイルを自動で拾う
     if (!this.state.held) {
       const tileIdx = this.state.letters.findIndex(
         (l) => l.x === this.state.player.x && l.y === this.state.player.y
@@ -336,9 +403,6 @@ export class GameEngine {
     this.evaluateWorld(this.state, true);
   }
 
-  /**
-   * Eキー：手元の文字を足元に置く / 足元の文字と交換して拾う
-   */
   public dropOrPickupLetter(): boolean {
     if (this.state.won) return false;
     const px = this.state.player.x;
@@ -346,7 +410,6 @@ export class GameEngine {
     const floorIdx = this.state.letters.findIndex((l) => l.x === px && l.y === py);
 
     if (floorIdx >= 0 && this.state.held) {
-      // 交換
       this.saveUndoSnapshot();
       const floorLetter = this.state.letters[floorIdx];
       const oldHeld = this.state.held;
@@ -375,7 +438,7 @@ export class GameEngine {
       const drop = this.state.held;
       this.state.held = null;
       this.state.letters.push({
-        id: `l_drop_${Date.now()}_${Math.random()}`,
+        id: `l_drop_${this.nextDropId++}`,
         char: drop.char,
         isInsert: drop.isInsert,
         x: px,
@@ -388,9 +451,6 @@ export class GameEngine {
     return false;
   }
 
-  /**
-   * 現在位置から実行可能なすべての言語アクション一覧を取得
-   */
   public getAvailableActions(): ActionOption[] {
     if (this.state.won) return [];
     const options: ActionOption[] = [];
@@ -398,7 +458,6 @@ export class GameEngine {
     const py = this.state.player.y;
     const currentTile = this.state.tiles[py][px];
 
-    // 隣接（＋足元）エンティティを取得（向いている方向を優先順で先頭にする）
     const orderedDirs = [
       this.state.player.facing,
       ...ORTHO_DIRS.filter((d) => d !== this.state.player.facing),
@@ -415,7 +474,6 @@ export class GameEngine {
       }
     }
 
-    // 1. SWAP_PAD に立っている場合：左右・上下で挟んでいる2オブジェクトのスワップ候補
     if (currentTile === 'SWAP_PAD') {
       const pairs: Array<[WordEntity | undefined, WordEntity | undefined]> = [
         [this.entityAt(this.state, px - 1, py), this.entityAt(this.state, px + 1, py)],
@@ -440,7 +498,6 @@ export class GameEngine {
       }
     }
 
-    // 2. CUT_PAD に立っている場合：隣接オブジェクトの1文字削除候補
     if (currentTile === 'CUT_PAD') {
       for (const ent of nearbyEntities) {
         const cands = findCutCandidates(ent.word);
@@ -458,7 +515,6 @@ export class GameEngine {
       }
     }
 
-    // 3. 手元の文字タイルによる置換 / 挿入
     if (this.state.held) {
       for (const ent of nearbyEntities) {
         if (this.state.held.isInsert) {
@@ -492,7 +548,6 @@ export class GameEngine {
       }
     }
 
-    // 4. 水上などに浮かんでいる隣接COATを着用できる
     for (const ent of nearbyEntities) {
       if (hasTag(ent.word, 'WEARABLE')) {
         options.push({
@@ -506,9 +561,6 @@ export class GameEngine {
     return options;
   }
 
-  /**
-   * 特定のオブジェクトをクリックしたときの候補アクション
-   */
   public getActionsForEntity(entityId: string): ActionOption[] {
     return this.getAvailableActions().filter((opt) => {
       if (opt.kind === 'SWAP') {
@@ -518,9 +570,6 @@ export class GameEngine {
     });
   }
 
-  /**
-   * アクションの実行
-   */
   public executeAction(option: ActionOption): boolean {
     if (this.state.won) return false;
     this.saveUndoSnapshot();
@@ -529,16 +578,17 @@ export class GameEngine {
       const ent = this.state.entities.find((e) => e.id === option.entityId);
       if (!ent) return false;
       ent.word = option.toWord;
-      // 文字保存の法則：押し出された文字が手元に残る！
       this.state.held = { char: option.replacedChar, isInsert: false };
       this.state.moves += 1;
       this.state.lastSound = 'TRANSFORM';
-      this.state.wordLog.unshift({
-        from: option.fromWord,
-        to: option.toWord,
-        method: 'SHIFT',
-        ja: getWordDef(option.toWord).ja,
-      });
+      if (!this.solverMode) {
+        this.state.wordLog.unshift({
+          from: option.fromWord,
+          to: option.toWord,
+          method: 'SHIFT',
+          ja: getWordDef(option.toWord).ja,
+        });
+      }
       this.pushEffect({
         kind: 'TRANSFORM',
         x: ent.x,
@@ -554,12 +604,14 @@ export class GameEngine {
       this.state.held = null;
       this.state.moves += 1;
       this.state.lastSound = 'TRANSFORM';
-      this.state.wordLog.unshift({
-        from: option.fromWord,
-        to: option.toWord,
-        method: 'INSERT',
-        ja: getWordDef(option.toWord).ja,
-      });
+      if (!this.solverMode) {
+        this.state.wordLog.unshift({
+          from: option.fromWord,
+          to: option.toWord,
+          method: 'INSERT',
+          ja: getWordDef(option.toWord).ja,
+        });
+      }
       this.pushEffect({
         kind: 'TRANSFORM',
         x: ent.x,
@@ -574,12 +626,14 @@ export class GameEngine {
       ent.word = option.toWord;
       this.state.moves += 1;
       this.state.lastSound = 'CUT';
-      this.state.wordLog.unshift({
-        from: option.fromWord,
-        to: option.toWord,
-        method: 'CUT',
-        ja: getWordDef(option.toWord).ja,
-      });
+      if (!this.solverMode) {
+        this.state.wordLog.unshift({
+          from: option.fromWord,
+          to: option.toWord,
+          method: 'CUT',
+          ja: getWordDef(option.toWord).ja,
+        });
+      }
       this.pushEffect({
         kind: 'TRANSFORM',
         x: ent.x,
@@ -596,12 +650,14 @@ export class GameEngine {
       entB.word = option.toB;
       this.state.moves += 1;
       this.state.lastSound = 'SWAP';
-      this.state.wordLog.unshift({
-        from: `${option.fromA}/${option.fromB}`,
-        to: `${option.toA}/${option.toB}`,
-        method: 'SWAP',
-        ja: `${getWordDef(option.toA).ja}・${getWordDef(option.toB).ja}`,
-      });
+      if (!this.solverMode) {
+        this.state.wordLog.unshift({
+          from: `${option.fromA}/${option.fromB}`,
+          to: `${option.toA}/${option.toB}`,
+          method: 'SWAP',
+          ja: `${getWordDef(option.toA).ja}・${getWordDef(option.toB).ja}`,
+        });
+      }
       this.pushEffect({
         kind: 'TRANSFORM',
         x: entA.x,
@@ -638,11 +694,8 @@ export class GameEngine {
     return true;
   }
 
-  /**
-   * 変身直後に即座に起きる固有挙動（突進・飛び去り・消滅・雨・ネズミ走破）
-   */
   private applyImmediateWordEffect(ent: WordEntity): void {
-    // 1. VANISH (LOSE / FALL)
+    // 1. VANISH (LOSE / FALL / FEAR)
     if (hasTag(ent.word, 'VANISH')) {
       this.pushEffect({
         kind: 'VANISH',
@@ -668,13 +721,14 @@ export class GameEngine {
       return;
     }
 
-    // 3. WEATHER_RAIN (RAIN): 通常FIREをすべて消火！
-    if (hasTag(ent.word, 'WEATHER_RAIN')) {
+    // 3. WEATHER_RAIN (RAIN) / WEATHER_WIND (WIND): 通常FIREをすべて消火！
+    if (hasTag(ent.word, 'WEATHER_RAIN') || hasTag(ent.word, 'WEATHER_WIND')) {
+      const isWind = hasTag(ent.word, 'WEATHER_WIND');
       this.pushEffect({
         kind: 'RAIN',
         x: ent.x,
         y: ent.y,
-        text: 'RAIN! ☔',
+        text: isWind ? 'WIND! 💨' : 'RAIN! ☔',
         color: '#60a5fa',
       });
       this.state.entities = this.state.entities.filter((e) => {
@@ -683,7 +737,7 @@ export class GameEngine {
             kind: 'VANISH',
             x: e.x,
             y: e.y,
-            text: 'EXTINGUISHED',
+            text: 'OUT!',
             color: '#93c5fd',
           });
           return false;
@@ -693,7 +747,41 @@ export class GameEngine {
       return;
     }
 
-    // 4. AUTO_DASH (CAR): 右へ突進して CRACKED_WALL を破壊！
+    // 4. WEATHER_FINE (FINE / HEAT): 吹雪(BLIZZARD)をすべて晴らす！
+    if (hasTag(ent.word, 'WEATHER_FINE')) {
+      this.pushEffect({
+        kind: 'TRANSFORM',
+        x: ent.x,
+        y: ent.y,
+        text: 'CLEAR SKY! ☀',
+        color: '#f59e0b',
+      });
+      for (let y = 0; y < this.state.height; y++) {
+        for (let x = 0; x < this.state.width; x++) {
+          if (this.state.tiles[y][x] === 'BLIZZARD') {
+            this.state.tiles[y][x] = 'FLOOR';
+          }
+        }
+      }
+      return;
+    }
+
+    // 5. BOMB_KEG (KEG): 周囲1マス（上下左右）のCRACKED_WALLを爆破して消滅！
+    if (hasTag(ent.word, 'BOMB_KEG')) {
+      this.state.lastSound = 'BREAK';
+      this.pushEffect({ kind: 'BREAK', x: ent.x, y: ent.y, text: 'BOOM! 💥', color: '#dc2626' });
+      for (const d of ORTHO_DIRS) {
+        const nx = ent.x + DIR_DELTA[d].dx;
+        const ny = ent.y + DIR_DELTA[d].dy;
+        if (this.inBounds(this.state, nx, ny) && this.state.tiles[ny][nx] === 'CRACKED_WALL') {
+          this.state.tiles[ny][nx] = 'FLOOR';
+        }
+      }
+      this.state.entities = this.state.entities.filter((e) => e.id !== ent.id);
+      return;
+    }
+
+    // 6. AUTO_DASH (CAR): 向いている方向へ突進してCRACKED_WALLを破壊！
     if (hasTag(ent.word, 'AUTO_DASH')) {
       const dir: Direction = ent.facing ?? 'RIGHT';
       const { dx, dy } = DIR_DELTA[dir];
@@ -714,7 +802,6 @@ export class GameEngine {
           });
           ent.x = nx;
           ent.y = ny;
-          // ヒビ壁を壊した後も障害物までそのまま走り抜ける
           continue;
         }
         if (
@@ -729,9 +816,8 @@ export class GameEngine {
       return;
     }
 
-    // 5. SMALL_MICE (MICE): NARROW_HOLEを通って奥のSWITCHまで走る！
+    // 7. SMALL_MICE (MICE): NARROW_HOLEを通って奥のSWITCHまで走る！
     if (hasTag(ent.word, 'SMALL_MICE')) {
-      // 最短経路BFSでSWITCHを探して移動（穴 NARROW_HOLE も通過可能）
       const visited = new Set<string>([`${ent.x},${ent.y}`]);
       const queue: Array<{ x: number; y: number }> = [{ x: ent.x, y: ent.y }];
       let foundSwitch: { x: number; y: number } | null = null;
@@ -770,9 +856,6 @@ export class GameEngine {
     }
   }
 
-  /**
-   * 毎ターン評価：凍結、オオカミの誘導、通電、スイッチ・ゲート、ゴール判定
-   */
   private evaluateWorld(state: GridState, emitEffects: boolean): void {
     // 1. FREEZE (COLD): 隣接するWATERをICE_FLOORへ凍結
     for (const ent of state.entities) {
@@ -796,18 +879,15 @@ export class GameEngine {
       }
     }
 
-    // 2. ENEMY_WOLF (WOLF): FOODがあれば食べに移動して道を開ける！
+    // 2. ENEMY_WOLF (WOLF) + EDIBLE (FOOD)
     const foods = state.entities.filter((e) => hasTag(e.word, 'EDIBLE'));
     if (foods.length > 0) {
       for (const wolf of state.entities) {
         if (!hasTag(wolf.word, 'ENEMY_WOLF') || wolf.satisfied) continue;
-        // 一番近いFOODのマス（またはその隣）へ移動
         const targetFood = foods[0];
-        // WOLFがFOODの位置へ移動し、FOODを食べ終わる（satisfied）
         wolf.x = targetFood.x;
         wolf.y = targetFood.y;
         wolf.satisfied = true;
-        // FOODは食べられる
         state.entities = state.entities.filter((e) => e.id !== targetFood.id);
         if (emitEffects) {
           this.pushEffect({
@@ -821,7 +901,29 @@ export class GameEngine {
       }
     }
 
-    // 3. 通電チェック（POWER -> WIRE* -> POWER_TARGET）
+    // 3. ENEMY_BEAR (BEAR) + EDIBLE_PEAR (PEAR)
+    const pears = state.entities.filter((e) => hasTag(e.word, 'EDIBLE_PEAR'));
+    if (pears.length > 0) {
+      for (const bear of state.entities) {
+        if (!hasTag(bear.word, 'ENEMY_BEAR') || bear.satisfied) continue;
+        const targetPear = pears[0];
+        bear.x = targetPear.x;
+        bear.y = targetPear.y;
+        bear.satisfied = true;
+        state.entities = state.entities.filter((e) => e.id !== targetPear.id);
+        if (emitEffects) {
+          this.pushEffect({
+            kind: 'TRANSFORM',
+            x: bear.x,
+            y: bear.y,
+            text: 'YUM! 🐻',
+            color: '#a3e635',
+          });
+        }
+      }
+    }
+
+    // 4. 通電チェック（POWER -> WIRE* -> POWER_TARGET）
     const powerTiles: Array<{ x: number; y: number }> = [];
     const targetTiles: Array<{ x: number; y: number }> = [];
     for (let y = 0; y < state.height; y++) {
@@ -873,18 +975,21 @@ export class GameEngine {
       state.powerLit = false;
     }
 
-    // 4. スイッチ＆重いスイッチ判定
+    // 5. スイッチ＆重いスイッチ＆鐘(BELL/TONE)判定
+    let hasSwitchOrHeavy = false;
     let switchesSatisfied = true;
     for (let y = 0; y < state.height; y++) {
       for (let x = 0; x < state.width; x++) {
         const tile = state.tiles[y][x];
         if (tile === 'SWITCH') {
+          hasSwitchOrHeavy = true;
           const ent = this.entityAt(state, x, y);
           const onPlayer = state.player.x === x && state.player.y === y;
           if (!ent && !onPlayer) {
             switchesSatisfied = false;
           }
         } else if (tile === 'HEAVY_SWITCH') {
+          hasSwitchOrHeavy = true;
           const ent = this.entityAt(state, x, y);
           if (!ent || !hasTag(ent.word, 'VERY_HEAVY')) {
             switchesSatisfied = false;
@@ -893,9 +998,12 @@ export class GameEngine {
       }
     }
 
-    state.gatesOpen = powerSatisfied && switchesSatisfied;
+    const hasPowerSystem = powerTiles.length > 0 && targetTiles.length > 0;
+    const hasRegularLock = hasSwitchOrHeavy || hasPowerSystem;
+    const hasBellUnlock = state.entities.some((e) => hasTag(e.word, 'BELL_UNLOCK'));
+    state.gatesOpen = (hasRegularLock && powerSatisfied && switchesSatisfied) || hasBellUnlock;
 
-    // 5. ゴール判定（GOALタグのオブジェクトと重なったら勝利）
+    // 6. ゴール判定（GOALタグのオブジェクトと重なったら勝利）
     const goalHere = state.entities.find(
       (e) =>
         hasTag(e.word, 'GOAL') &&

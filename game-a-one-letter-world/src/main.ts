@@ -1,6 +1,6 @@
 import './style.css';
 import { GameEngine } from './engine/gameEngine';
-import { STAGES } from './engine/stages';
+import { CHAPTER_RANGES, STAGES } from './engine/stages';
 import { ActionOption, Direction } from './engine/types';
 import { CanvasRenderer, TILE_SIZE } from './renderer/canvasRenderer';
 import { RetroSound } from './renderer/sound';
@@ -42,19 +42,43 @@ const engine = new GameEngine(1);
 const renderer = new CanvasRenderer(canvas);
 const sound = new RetroSound();
 
+const STORAGE_KEY = 'one_letter_world_cleared_v1';
 let revealedHints = 0;
 const clearedStages = new Set<number>();
+
+try {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    const ids = JSON.parse(saved) as number[];
+    for (const id of ids) clearedStages.add(id);
+  }
+} catch {
+  // ignore storage errors
+}
+
+function saveClearedStages(): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([...clearedStages]));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function populateStageSelect(): void {
   const current = engine.getState().stageId;
   stageSelect.innerHTML = '';
-  for (const stage of STAGES) {
-    const opt = document.createElement('option');
-    opt.value = String(stage.id);
-    const mark = clearedStages.has(stage.id) ? '★ ' : '';
-    opt.textContent = `${mark}${stage.id}. ${stage.title}`;
-    if (stage.id === current) opt.selected = true;
-    stageSelect.appendChild(opt);
+  for (const ch of CHAPTER_RANGES) {
+    const group = document.createElement('optgroup');
+    group.label = ch.label;
+    for (const stage of STAGES.filter((s) => s.id >= ch.from && s.id <= ch.to)) {
+      const opt = document.createElement('option');
+      opt.value = String(stage.id);
+      const mark = clearedStages.has(stage.id) ? '★ ' : '';
+      opt.textContent = `${mark}${stage.id}. ${stage.title}`;
+      if (stage.id === current) opt.selected = true;
+      group.appendChild(opt);
+    }
+    stageSelect.appendChild(group);
   }
 }
 
@@ -110,7 +134,7 @@ function syncUI(): void {
   const def = engine.getStageDefinition();
   const actions = engine.getAvailableActions();
 
-  stageNumberEl.textContent = `STAGE ${def.id}`;
+  stageNumberEl.textContent = `STAGE ${def.id} / ${STAGES.length}`;
   stageTitleEl.textContent = def.title;
   stageTagEl.textContent = def.tag;
   moveCountEl.textContent = String(state.moves);
@@ -178,6 +202,7 @@ function syncUI(): void {
   // クリアモーダル
   if (state.won && clearOverlay.classList.contains('hidden')) {
     clearedStages.add(def.id);
+    saveClearedStages();
     populateStageSelect();
     clearStageName.textContent = `STAGE ${def.id}: ${def.title}`;
     const starText = state.moves <= def.parMoves ? ' ★★★ 目標手数クリア！' : '';

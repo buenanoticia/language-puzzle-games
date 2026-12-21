@@ -1,4 +1,14 @@
 import { StageDefinition, TileType } from './types';
+import { CHAPTER_02 } from './chapters/chapter02';
+import { CHAPTER_03 } from './chapters/chapter03';
+import { CHAPTER_04 } from './chapters/chapter04';
+import { CHAPTER_05 } from './chapters/chapter05';
+import { CHAPTER_06 } from './chapters/chapter06';
+import { CHAPTER_07 } from './chapters/chapter07';
+import { CHAPTER_08 } from './chapters/chapter08';
+import { CHAPTER_09 } from './chapters/chapter09';
+import { CHAPTER_10 } from './chapters/chapter10';
+export { CHAPTER_RANGES } from './chapters/helpers';
 
 /**
  * レイアウト記号の凡例:
@@ -47,7 +57,7 @@ export function parseTileChar(ch: string): TileType {
   }
 }
 
-export const STAGES: StageDefinition[] = [
+const CHAPTER_01: StageDefinition[] = [
   // =========================================================================
   // STAGE 1: First Shift (1文字置換の基本)
   // =========================================================================
@@ -383,4 +393,17 @@ export const STAGES: StageDefinition[] = [
       { word: 'FLAG', x: 9, y: 6 },
     ],
   },
+];
+
+export const STAGES: StageDefinition[] = [
+  ...CHAPTER_01,
+  ...CHAPTER_02,
+  ...CHAPTER_03,
+  ...CHAPTER_04,
+  ...CHAPTER_05,
+  ...CHAPTER_06,
+  ...CHAPTER_07,
+  ...CHAPTER_08,
+  ...CHAPTER_09,
+  ...CHAPTER_10,
 ];

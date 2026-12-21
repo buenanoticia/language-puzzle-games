@@ -32,8 +32,15 @@ export type WordTag =
   | 'FREEZE'
   | 'AUTO_DASH'
   | 'WEATHER_RAIN'
+  | 'WEATHER_FINE'
+  | 'WEATHER_WIND'
+  | 'BELL_UNLOCK'
+  | 'BOMB_KEG'
+  | 'KEY_ITEM'
   | 'ENEMY_WOLF'
+  | 'ENEMY_BEAR'
   | 'EDIBLE'
+  | 'EDIBLE_PEAR'
   | 'SLEEP'
   | 'FLY_AWAY'
   | 'SMALL_MICE'
@@ -57,7 +64,7 @@ export interface WordEntity {
   x: number;
   y: number;
   facing?: Direction;
-  /** 雨で消えない特殊な炎など（Stage 10用） */
+  /** 雨で消えない特殊な炎など */
   fireproof?: boolean;
   /** すでに食べ終わった／行動完了した状態 */
   satisfied?: boolean;
@@ -91,7 +98,6 @@ export interface StageDefinition {
   tag: string;
   parMoves: number;
   hints: [string, string, string];
-  /** グリッドマップ文字列（1行 = 1Y座標） */
   layout: string[];
   playerStart: { x: number; y: number };
   entities: Array<Omit<WordEntity, 'id'>>;

@@ -5,7 +5,7 @@
 🌐 **今すぐブラウザ・スマホで遊ぶ（GitHub Pages）**
 - **3部作ポータル**: https://buenanoticia.github.io/language-puzzle-games/
 - **バラ漢字（全99問＋エディタ＆自動ソルバー）**: https://buenanoticia.github.io/language-puzzle-games/game-b/
-- **ONE LETTER WORLD（英語ワードラダー）**: https://buenanoticia.github.io/language-puzzle-games/game-a/
+- **ONE LETTER WORLD（全99問・英語ワードラダー）**: https://buenanoticia.github.io/language-puzzle-games/game-a/
 - **UNSPOKEN RULES（未知記号解読）**: https://buenanoticia.github.io/language-puzzle-games/game-c/
 
 ## ドキュメント（詳細仕様書）
@@ -17,12 +17,14 @@
 
 ---
 
-## プロトタイプ一覧（全3作・各10ステージ＋自動クリア検証テスト付き）
+## プロトタイプ一覧（全3作・自動クリア検証テスト付き）
 
 ### 1. ゲームA：ONE LETTER WORLD (`game-a-one-letter-world/`)
-* **テーマ**：英語特化・1文字変換ワードラダー脳トレ
+* **テーマ**：英語特化・1文字変換ワードラダー脳トレ（**全10章・全99ステージ収録**）
 * **デザイン**：方眼ノート＆サインペン＋ゆるい主人公「えんぴつ君」
-* **特徴**：文字保存の法則（置換）、1文字スワップ床、ハサミ床（削除）、増字タイル（挿入）、3段階ヒント・ミニ英和ログ。
+* **特徴**：
+  * **全10章・99問（第1問〜第99問）完全収録**：最終章（第91〜99問）は `FLAG` が存在せず `COAT→COAL→GOAL` や `STAIR→STAR` で自らゴールを創り出す！全99問をBFS自動ソルバーで100%クリア検証済み。
+  * 全51種の英単語ギミック（壁・鐘・天気・動物・鍵と火薬樽・スワップ床・ハサミ床・増字タイル）、3段階ヒント、ミニ英和ログ、クリア進捗自動保存。
 * **起動**：
   ```bash
   cd game-a-one-letter-world && npm install && npm run dev
