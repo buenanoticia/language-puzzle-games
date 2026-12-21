@@ -19,6 +19,7 @@ import {
 } from './editor/stageStore';
 import { KanjiCanvasRenderer, TILE_SIZE } from './renderer/canvasRenderer';
 import { WafuSound } from './renderer/sound';
+import { setupMobileTouchControls } from './renderer/touchControls';
 
 // DOM参照
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -269,6 +270,7 @@ function setMode(nextMode: AppMode): void {
   editorSidebar.classList.toggle('hidden', !isEd);
   playActionBar.classList.toggle('hidden', isEd);
   editorActionBar.classList.toggle('hidden', !isEd);
+  touchPadEl.classList.toggle('hidden', isEd);
   choiceOverlay.classList.add('hidden');
   clearOverlay.classList.add('hidden');
 
@@ -901,6 +903,7 @@ btnEdTestPlay.addEventListener('click', () => {
   editorSidebar.classList.add('hidden');
   playActionBar.classList.remove('hidden');
   editorActionBar.classList.add('hidden');
+  touchPadEl.classList.remove('hidden');
   loadPlayStage(draftStage.id, true);
 });
 
@@ -960,6 +963,17 @@ function loop(now: number): void {
   );
   requestAnimationFrame(loop);
 }
+
+const touchPadEl = setupMobileTouchControls(canvas, playActionBar, {
+  onMove: (dir) => {
+    engine.move(dir);
+    sound.play(engine.getState().lastSound);
+    syncUI();
+  },
+  onCenterAction: () => triggerSplit(),
+  centerLabel: '✂',
+  isDisabled: () => mode === 'EDITOR',
+});
 
 renderPalette();
 populatePlayStageSelect();

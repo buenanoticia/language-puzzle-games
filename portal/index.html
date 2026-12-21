@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>紙とペンの言語パズル 3部作 — Language Puzzle Games</title>
+    <style>
+      :root {
+        --desk: #efe7d6;
+        --paper: #fffdf7;
+        --paper-warm: #fbf6ea;
+        --ink: #222634;
+        --muted: #5b6478;
+        --shadow: #d3c9b4;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: ui-rounded, 'Hiragino Maru Gothic ProN', 'Yu Gothic', system-ui, sans-serif;
+        background-color: var(--desk);
+        background-image: radial-gradient(rgba(120, 105, 85, 0.16) 1px, transparent 1px);
+        background-size: 18px 18px;
+        color: var(--ink);
+        min-height: 100vh;
+        padding: 28px 18px 48px;
+      }
+      .wrap {
+        max-width: 960px;
+        margin: 0 auto;
+      }
+      header {
+        text-align: center;
+        margin-bottom: 28px;
+      }
+      .eyebrow {
+        display: inline-block;
+        background: #fef08a;
+        border: 2px solid var(--ink);
+        border-radius: 999px;
+        padding: 4px 14px;
+        font-size: 12px;
+        font-weight: 800;
+        box-shadow: 2px 2px 0 var(--ink);
+        margin-bottom: 10px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(24px, 5vw, 34px);
+        letter-spacing: 0.04em;
+      }
+      .lead {
+        margin: 0;
+        font-size: 14px;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+        gap: 18px;
+      }
+      .card {
+        background: var(--paper);
+        border: 2.5px solid var(--ink);
+        border-radius: 18px;
+        padding: 20px;
+        box-shadow: 5px 5px 0 var(--shadow);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        text-decoration: none;
+        color: inherit;
+        transition: transform 0.1s;
+      }
+      .card:hover {
+        transform: translateY(-2px);
+      }
+      .card-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .badge {
+        width: 48px;
+        height: 48px;
+        border-radius: 11px;
+        border: 2.5px solid var(--ink);
+        display: grid;
+        place-items: center;
+        font-weight: 900;
+        font-size: 24px;
+        box-shadow: 3px 3px 0 var(--ink);
+        flex-shrink: 0;
+      }
+      .badge-a { background: #fef08a; font-family: monospace; }
+      .badge-b { background: #c93a2b; color: #fff; font-family: 'Hiragino Mincho ProN', serif; }
+      .badge-c { background: #e9d5ff; }
+      .card h2 {
+        margin: 0;
+        font-size: 18px;
+      }
+      .tag-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .tag {
+        font-size: 11px;
+        font-weight: 800;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: var(--paper-warm);
+        border: 1.5px solid var(--ink);
+      }
+      .tag-hot {
+        background: #fee2e2;
+        border-color: #c93a2b;
+        color: #991b1b;
+      }
+      .desc {
+        margin: 0;
+        font-size: 13px;
+        color: var(--muted);
+        line-height: 1.6;
+        flex: 1;
+      }
+      .play-cta {
+        margin-top: 6px;
+        text-align: center;
+        background: var(--ink);
+        color: #fff;
+        border-radius: 10px;
+        padding: 10px;
+        font-weight: 800;
+        font-size: 14px;
+      }
+      .card-b .play-cta { background: #c93a2b; }
+      footer {
+        margin-top: 32px;
+        text-align: center;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      footer a {
+        color: var(--ink);
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="eyebrow">✏️ 紙とペンの言語パズル 3部作</div>
+        <h1>Language Puzzle Games</h1>
+        <p class="lead">
+          スマホのスワイプ・タッチ十字キー・PCキーボード対応。<br />
+          3つの異なる言語脳トレパズルをブラウザからそのまま試遊できます。
+        </p>
+      </header>
+
+      <main class="grid">
+        <a class="card card-b" href="./game-b/">
+          <div class="card-head">
+            <div class="badge badge-b">漢</div>
+            <div>
+              <h2>バラ漢字</h2>
+              <div class="tag-row">
+                <span class="tag tag-hot">全99問収録</span>
+                <span class="tag">エディタ＆自動ソルバー</span>
+              </div>
+            </div>
+          </div>
+          <p class="desc">
+            漢字のパーツを分解・合体して世界を創る和紙＆筆ペンパズル。学習モード（ふりがな・英語・JLPT）切替や、99問ステージエディタ＆BFS自動ソルバーも内蔵。
+          </p>
+          <div class="play-cta">▶ バラ漢字を遊ぶ（全99問）</div>
+        </a>
+
+        <a class="card" href="./game-a/">
+          <div class="card-head">
+            <div class="badge badge-a">A</div>
+            <div>
+              <h2>ONE LETTER WORLD</h2>
+              <div class="tag-row">
+                <span class="tag">英語ワードラダー</span>
+                <span class="tag">全10問</span>
+              </div>
+            </div>
+          </div>
+          <p class="desc">
+            1文字だけ変えてオブジェクトを変身させる方眼ノート＆えんぴつ君の英語脳トレ。文字保存の法則・スワップ床・ハサミ床・増字タイルを搭載。
+          </p>
+          <div class="play-cta">▶ ONE LETTER WORLD を遊ぶ</div>
+        </a>
+
+        <a class="card" href="./game-c/">
+          <div class="card-head">
+            <div class="badge badge-c">◈</div>
+            <div>
+              <h2>UNSPOKEN RULES</h2>
+              <div class="tag-row">
+                <span class="tag">未知記号解読</span>
+                <span class="tag">全10ページ</span>
+              </div>
+            </div>
+          </div>
+          <p class="desc">
+            盤面テキストゼロ。未知の記号タイルを動かして世界の変化から単語と文法（否定・条件・逆語順方言）を推理し、3語一括確定の解読ノートを埋めるパズル。
+          </p>
+          <div class="play-cta">▶ UNSPOKEN RULES を遊ぶ</div>
+        </a>
+      </main>
+
+      <footer>
+        <p>
+          GitHub Repository:
+          <a href="https://github.com/buenanoticia/language-puzzle-games" target="_blank" rel="noreferrer">
+            buenanoticia/language-puzzle-games
+          </a>
+        </p>
+      </footer>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,67 @@
+name: Deploy Language Puzzle Games to GitHub Pages
+
+on:
+  push:
+    branches: ['main']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'pages'
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build Game A (ONE LETTER WORLD)
+        working-directory: game-a-one-letter-world
+        run: npm ci && npm run build
+
+      - name: Build Game B (Bara-Kanji)
+        working-directory: game-b-bara-kanji
+        run: npm ci && npm run build
+
+      - name: Build Game C (UNSPOKEN RULES)
+        working-directory: game-c-unspoken-rules
+        run: npm ci && npm run build
+
+      - name: Assemble Pages Site
+        run: |
+          mkdir -p _site/game-a _site/game-b _site/game-c
+          cp portal/index.html _site/index.html
+          cp -r game-a-one-letter-world/dist/* _site/game-a/
+          cp -r game-b-bara-kanji/dist/* _site/game-b/
+          cp -r game-c-unspoken-rules/dist/* _site/game-c/
+          touch _site/.nojekyll
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './_site'
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

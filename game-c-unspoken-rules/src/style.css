@@ -522,3 +522,52 @@ kbd {
   justify-content: center;
   gap: 10px;
 }
+
+/* スマホ向けタッチ十字キー */
+.touch-dpad {
+  display: none;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1.5px dashed #c4b8a4;
+  text-align: center;
+}
+
+@media (max-width: 960px), (pointer: coarse) {
+  .touch-dpad {
+    display: block;
+  }
+}
+
+.dpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  grid-template-rows: repeat(3, 52px);
+  gap: 8px;
+  justify-content: center;
+  margin: 0 auto;
+}
+
+.dpad-btn {
+  border: 2px solid #242220;
+  border-radius: 12px;
+  background: #f8f2e4;
+  color: #242220;
+  font-size: 20px;
+  font-weight: 900;
+  box-shadow: 2px 2px 0 #242220;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.dpad-btn:active {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 0.5px 0.5px 0 #242220;
+  background: #fef08a;
+}
+
+.dpad-hint {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: #645c52;
+}

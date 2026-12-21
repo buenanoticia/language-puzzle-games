@@ -4,6 +4,7 @@ import { STAGES } from './engine/stages';
 import { ActionOption, Direction } from './engine/types';
 import { CanvasRenderer, TILE_SIZE } from './renderer/canvasRenderer';
 import { RetroSound } from './renderer/sound';
+import { setupMobileTouchControls } from './renderer/touchControls';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const stageSelect = document.getElementById('stage-select') as HTMLSelectElement;
@@ -369,6 +370,19 @@ function loop(now: number): void {
     now
   );
   requestAnimationFrame(loop);
+}
+
+const actionBarEl = document.querySelector('.action-bar') as HTMLElement;
+if (actionBarEl) {
+  setupMobileTouchControls(canvas, actionBarEl, {
+    onMove: (dir) => {
+      engine.move(dir);
+      sound.play(engine.getState().lastSound);
+      syncUI();
+    },
+    onCenterAction: () => triggerPrimaryAction(),
+    centerLabel: '✨',
+  });
 }
 
 populateStageSelect();

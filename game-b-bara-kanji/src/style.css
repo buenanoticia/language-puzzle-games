@@ -869,3 +869,57 @@ kbd {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* スマホ向けタッチ十字キー */
+.touch-dpad {
+  display: none;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1.5px dashed #c9bfa9;
+  text-align: center;
+}
+
+@media (max-width: 960px), (pointer: coarse) {
+  .touch-dpad {
+    display: block;
+  }
+}
+
+.dpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  grid-template-rows: repeat(3, 52px);
+  gap: 8px;
+  justify-content: center;
+  margin: 0 auto;
+}
+
+.dpad-btn {
+  border: 2px solid #262322;
+  border-radius: 12px;
+  background: #faf4e6;
+  color: #262322;
+  font-size: 20px;
+  font-weight: 900;
+  box-shadow: 2px 2px 0 #262322;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.dpad-btn:active {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 0.5px 0.5px 0 #262322;
+  background: #fef08a;
+}
+
+.dpad-center {
+  background: #c93a2b;
+  color: #fff;
+}
+
+.dpad-hint {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: #625b54;
+}

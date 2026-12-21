@@ -6,6 +6,7 @@ import { Direction, GlyphId } from './engine/types';
 import { GlyphCanvasRenderer, TILE_SIZE } from './renderer/canvasRenderer';
 import { drawGlyphSymbol } from './renderer/glyphDrawer';
 import { NotebookSound } from './renderer/sound';
+import { setupMobileTouchControls } from './renderer/touchControls';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const stageSelect = document.getElementById('stage-select') as HTMLSelectElement;
@@ -303,6 +304,17 @@ btnNextStage.addEventListener('click', () => {
 function loop(now: number): void {
   renderer.render(engine, selectedGlyph, engine.getEffects(), now);
   requestAnimationFrame(loop);
+}
+
+const actionBarEl = document.querySelector('.action-bar') as HTMLElement;
+if (actionBarEl) {
+  setupMobileTouchControls(canvas, actionBarEl, {
+    onMove: (dir) => {
+      engine.move(dir);
+      sound.play(engine.getState().lastSound);
+      syncUI();
+    },
+  });
 }
 
 populateStageSelect();

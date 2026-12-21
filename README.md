@@ -2,6 +2,12 @@
 
 **「紙とペンの世界」**を共通ブランドとした、言語を活かした脳トレパズル3部作の詳細仕様書およびプレイアブル・プロトタイプ集です。
 
+🌐 **今すぐブラウザ・スマホで遊ぶ（GitHub Pages）**
+- **3部作ポータル**: https://buenanoticia.github.io/language-puzzle-games/
+- **バラ漢字（全99問＋エディタ＆自動ソルバー）**: https://buenanoticia.github.io/language-puzzle-games/game-b/
+- **ONE LETTER WORLD（英語ワードラダー）**: https://buenanoticia.github.io/language-puzzle-games/game-a/
+- **UNSPOKEN RULES（未知記号解読）**: https://buenanoticia.github.io/language-puzzle-games/game-c/
+
 ## ドキュメント（詳細仕様書）
 
 - [共通コアエンジン＆Steam展開設計書](docs/shared_architecture_spec.md)
