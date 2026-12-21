@@ -73,6 +73,7 @@ export function solveStageBFS(
 ): SolveResult {
   const startMs = performance.now();
   const engine = new KanjiGameEngine(stage);
+  engine.solverMode = true;
   const initialState = engine.exportState();
 
   if (initialState.won) {

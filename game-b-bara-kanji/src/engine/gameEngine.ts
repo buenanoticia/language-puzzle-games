@@ -88,19 +88,62 @@ export class KanjiGameEngine {
   }
 
   /**
-   * BFSソルバー向け：現在のGridStateを軽量複製＆復元
+   * BFSソルバー向け：現在のGridStateを軽量複製＆復元（structuredCloneより数倍高速）
    */
   public exportState(): GridState {
-    return structuredClone(this.state);
+    const s = this.state;
+    return {
+      stageId: s.stageId,
+      width: s.width,
+      height: s.height,
+      tiles: s.tiles.map((row) => row.slice()),
+      isDarkBase: s.isDarkBase,
+      isLit: s.isLit,
+      toxicDiluted: s.toxicDiluted,
+      quicksandSolid: s.quicksandSolid,
+      chasmBridged: s.chasmBridged,
+      player: { ...s.player },
+      entities: s.entities.map((e) => ({ ...e })),
+      moves: s.moves,
+      won: s.won,
+      gatesOpen: s.gatesOpen,
+      kanjiLog: [],
+      discoveredKanji: [],
+      lastSound: 'NONE',
+    };
   }
 
   public importState(snapshot: GridState): void {
-    this.state = structuredClone(snapshot);
+    this.state = {
+      stageId: snapshot.stageId,
+      width: snapshot.width,
+      height: snapshot.height,
+      tiles: snapshot.tiles.map((row) => row.slice()),
+      isDarkBase: snapshot.isDarkBase,
+      isLit: snapshot.isLit,
+      toxicDiluted: snapshot.toxicDiluted,
+      quicksandSolid: snapshot.quicksandSolid,
+      chasmBridged: snapshot.chasmBridged,
+      player: { ...snapshot.player },
+      entities: snapshot.entities.map((e) => ({ ...e })),
+      moves: snapshot.moves,
+      won: snapshot.won,
+      gatesOpen: snapshot.gatesOpen,
+      kanjiLog: [],
+      discoveredKanji: [],
+      lastSound: 'NONE',
+    };
     this.undoStack = [];
     this.effects = [];
   }
 
+  /**
+   * ソルバー探索モード時はUndoスナップショットやエフェクト生成を省略して高速化
+   */
+  public solverMode = false;
+
   private saveUndoSnapshot(): void {
+    if (this.solverMode) return;
     this.undoStack.push(structuredClone(this.state));
     if (this.undoStack.length > 500) {
       this.undoStack.shift();

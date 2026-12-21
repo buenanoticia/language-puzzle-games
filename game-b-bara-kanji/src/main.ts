@@ -174,16 +174,24 @@ function updateProgressBadges(): void {
 
 function populatePlayStageSelect(): void {
   const curId = engine.getState().stageId;
-  const stages = store.getAllPopulatedStages();
   stageSelect.innerHTML = '';
-  for (const s of stages) {
-    const opt = document.createElement('option');
-    opt.value = String(s.id);
-    const star = clearedStages.has(s.id) ? '★ ' : '';
-    const customMark = store.isCustom(s.id) ? '✎ ' : '';
-    opt.textContent = `${star}${customMark}${s.id}問 ${s.title}`;
-    if (s.id === curId) opt.selected = true;
-    stageSelect.appendChild(opt);
+  for (const ch of CHAPTER_RANGES) {
+    const group = document.createElement('optgroup');
+    group.label = ch.label;
+    let count = 0;
+    for (let id = ch.from; id <= ch.to; id++) {
+      const s = store.getStage(id);
+      if (!s) continue;
+      count++;
+      const opt = document.createElement('option');
+      opt.value = String(s.id);
+      const star = clearedStages.has(s.id) ? '★ ' : '';
+      const customMark = store.isCustom(s.id) ? '✎ ' : '';
+      opt.textContent = `${star}${customMark}${s.id}問 ${s.title}`;
+      if (s.id === curId) opt.selected = true;
+      group.appendChild(opt);
+    }
+    if (count > 0) stageSelect.appendChild(group);
   }
 }
 

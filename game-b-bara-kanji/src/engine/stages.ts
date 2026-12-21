@@ -1,4 +1,13 @@
 import { StageDefinition, TileType } from './types';
+import { CHAPTER_02 } from './chapters/chapter02';
+import { CHAPTER_03 } from './chapters/chapter03';
+import { CHAPTER_04 } from './chapters/chapter04';
+import { CHAPTER_05 } from './chapters/chapter05';
+import { CHAPTER_06 } from './chapters/chapter06';
+import { CHAPTER_07 } from './chapters/chapter07';
+import { CHAPTER_08 } from './chapters/chapter08';
+import { CHAPTER_09 } from './chapters/chapter09';
+import { CHAPTER_10 } from './chapters/chapter10';
 
 /**
  * レイアウト記号:
@@ -70,7 +79,7 @@ export function tileTypeToChar(tile: TileType): string {
   }
 }
 
-export const STAGES: StageDefinition[] = [
+const CHAPTER_01: StageDefinition[] = [
   // =========================================================================
   // STAGE 1: 夜明け（左右合体：日＋月＝明）
   // =========================================================================
@@ -389,4 +398,17 @@ export const STAGES: StageDefinition[] = [
       { char: '門', x: 8, y: 3 },
     ],
   },
+];
+
+export const STAGES: StageDefinition[] = [
+  ...CHAPTER_01,
+  ...CHAPTER_02,
+  ...CHAPTER_03,
+  ...CHAPTER_04,
+  ...CHAPTER_05,
+  ...CHAPTER_06,
+  ...CHAPTER_07,
+  ...CHAPTER_08,
+  ...CHAPTER_09,
+  ...CHAPTER_10,
 ];
